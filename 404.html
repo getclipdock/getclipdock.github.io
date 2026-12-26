@@ -5,17 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found - ClipDock</title>
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#05061a">
+<meta name="color-scheme" content="dark">
 <base href="https://getclipdock.github.io/">
 <link rel="icon" href="favicon.ico" sizes="any">
-<link rel="stylesheet" href="style.css">
-<style>
-  .lost { min-height: calc(100vh - 24px); display: grid; align-content: center; justify-items: start; gap: 28px; padding: 40px clamp(24px, 9vw, 140px); }
-  .lost p { max-width: 26em; font-size: 1.16rem; }
-</style>
+<link rel="stylesheet" href="style.css?v=2">
+<script type="module" src="sky.js"></script>
 </head>
 <body>
-<main class="sky lost">
-  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main class="lost">
   <h1>Nothing here.</h1>
   <p>This page doesn't exist, or it has moved.</p>
   <a class="get" href="https://getclipdock.github.io/">Go to ClipDock</a>

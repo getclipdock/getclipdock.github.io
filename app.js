@@ -1,25 +1,8 @@
-"use strict";
+/* The page around the window. */
 
-const $ = (selector, within = document) => within.querySelector(selector);
-const $$ = (selector, within = document) => [...within.querySelectorAll(selector)];
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const between = (low, value, high) => Math.min(high, Math.max(low, value));
-const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-const megabytes = (size) => (size >= 1000 ? `${(size / 1000).toFixed(1)} GB` : size < 20 ? `${size.toFixed(1)} MB` : `${Math.round(size)} MB`);
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const atNight = matchMedia("(prefers-color-scheme: dark)");
-const narrow = matchMedia("(max-width: 640px)");
-
-function whenSeen(element, share, action) {
-  const watcher = new IntersectionObserver((entries) => {
-    if (entries.some((entry) => entry.isIntersecting)) {
-      watcher.disconnect();
-      action();
-    }
-  }, { threshold: share });
-  watcher.observe(element);
-}
+import { $, $$, between, calm, clock, eachFrame, icon, megabytes, mix, narrow, smooth, thrifty, wait, whenSeen, whileSeen } from "./tools.js";
+import { sky } from "./sky.js";
+import { FILM } from "./window.js";
 
 /* ---------------------------------------------------------------- the download */
 
@@ -46,18 +29,17 @@ for (const button of $$("[data-get]")) {
     } catch { /* The visitor changed their mind. */ }
   });
 }
-if (!onWindows) $("[data-facts]").textContent = "ClipDock runs on Windows 10 and 11. Send yourself this page and open it there.";
+if (!onWindows) for (const facts of $$("[data-facts]")) facts.textContent = "ClipDock runs on Windows 10 and 11. Send yourself this page and open it there.";
 $("[data-close]").addEventListener("click", () => next.close());
 next.addEventListener("click", (event) => event.target === next && next.close());
 
 fetch("https://api.github.com/repos/Abdalllah10Ahmed/ClipDock/releases/latest")
   .then((answer) => (answer.ok ? answer.json() : null))
   .then((release) => {
-    const version = $("[data-version]");
     const setup = release?.assets.find((file) => file.name === "ClipDock-Setup.exe");
-    if (!setup || !version) return;
-    version.textContent = release.tag_name.replace(/^v/, "");
-    $("[data-size-now]").textContent = `${Math.round(setup.size / 1e6)} MB`;
+    if (!setup) return;
+    for (const version of $$("[data-version]")) version.textContent = release.tag_name.replace(/^v/, "");
+    for (const size of $$("[data-size-now]")) size.textContent = `${Math.round(setup.size / 1e6)} MB`;
   })
   .catch(() => {});
 
@@ -73,251 +55,112 @@ const buttonsWatcher = new IntersectionObserver((entries) => {
 });
 for (const part of ["#top", ".stage", ".last"]) buttonsWatcher.observe($(part));
 
-/* ------------------------------------------------------------------- the looks */
+/* --------------------------------------------------------- one sky for all of it */
 
-const LOOKS = [["system", "Match Windows", "#f1f2f5", "#17191d"], ["light", "Light", "#f1f2f5", "#3a5bd0"], ["dark", "Dark", "#17191d", "#4260cf"], ["midnight", "Midnight", "#000000", "#ffffff"], ["glass", "Glass", "#dfe9ff", "#7fa8ee"], ["aurora", "Aurora", "#06202b", "#34e5ac"], ["dawn", "Dawn", "#ffc9dc", "#c22a63"], ["dusk", "Dusk", "#43184f", "#ff8a65"], ["paper", "Paper", "#eae0cd", "#a03f22"], ["matcha", "Matcha", "#d5e3c9", "#33693f"], ["mocha", "Mocha", "#1d1613", "#e3a869"], ["pop", "Pop", "#ffd23f", "#5b3df5"]];
-const app = $("#app");
-const looks = $("[data-looks]");
+// How the light behaves while a part is in the middle of the screen, and in between it changes slowly.
+const MOODS = [
+  ["#top", { glow: 1, warm: 1, calm: 0 }],
+  [".stage", { glow: 1, warm: 0.95, calm: 0 }],
+  [".play", { glow: 0.86, warm: 0.6, calm: 0.45 }],
+  ["#sites", { glow: 0.72, warm: 0.42, calm: 0.72 }],
+  ["#part", { glow: 0.66, warm: 0.34, calm: 0.9 }],
+  ["#hold", { glow: 0.5, warm: 0.1, calm: 0.85 }],
+  [".also", { glow: 0.62, warm: 0.4, calm: 0.9 }],
+  ["#film", { glow: 0.85, warm: 0.8, calm: 0.45 }],
+  ["#before", { glow: 0.52, warm: 0.3, calm: 1 }],
+  ["#questions", { glow: 0.52, warm: 0.3, calm: 1 }],
+  [".last", { glow: 1, warm: 1, calm: 0 }],
+].map(([selector, mood]) => ({ element: $(selector), mood }));
 
-function wear(id) {
-  const night = atNight.matches;
-  app.dataset.look = id === "system" ? (night ? "dark" : "light") : id === "glass" ? (night ? "glass-dark" : "glass-light") : id;
-  for (const button of $$("button", looks)) button.setAttribute("aria-pressed", String(button.dataset.id === id));
-  $("output", looks).textContent = LOOKS.find((look) => look[0] === id)[1];
-}
-
-looks.innerHTML = "<output></output>" + LOOKS.map(([id, name, first, second]) => (
-  `<button type="button" data-id="${id}" aria-label="${name}" title="${name}" style="--swatch:linear-gradient(135deg,${first} 50%,${second} 50%)"></button>`
-)).join("");
-looks.addEventListener("click", (event) => event.target.dataset.id && wear(event.target.dataset.id));
-wear("system");
-atNight.addEventListener("change", () => wear($("[aria-pressed=true]", looks).dataset.id));
-
-/* ---------------------------------------------------------- the working window */
-
-const stage = $(".stage");
-const field = $("[data-link]");
-const card = $("[data-card]");
-const rows = $("[data-rows]");
-const QUALITIES = [["2160p 60fps", 712], ["1440p 60fps", 336], ["1080p 60fps", 282], ["720p 60fps", 160], ["480p 30fps", 42]];
-const FILM = { title: "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film", picture: "img/bunny.webp", time: "10:35", length: 635 };
-const PHOTOS = [3.6, 3.1, 3.9, 2.7, 2.9];
-const LIST = [
-  ["Big Buck Bunny", "9:56", 208], ["Sintel", "14:48", 311], ["Tears of Steel", "12:14", 257], ["Cosmos Laundromat - First Cycle", "12:10", 280], ["Glass Half", "3:13", 41],
-  ["Caminandes 3: Llamigos", "2:30", 48], ["Spring", "7:44", 204], ["Agent 327: Operation Barbershop", "3:52", 62], ["Coffee Run", "3:05", 44],
-];
-const PLAYS = {
-  video: { link: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", mode: "video", off: ["photos"], show: () => showFilm(false) },
-  part: { link: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", mode: "video", off: ["photos"], show: () => showFilm(true) },
-  photos: { link: "https://www.instagram.com/p/orbit/", mode: "photos", off: ["video", "audio", "thumbnail", "subtitles"], show: showPhotos },
-  playlist: { link: "https://www.youtube.com/playlist?list=PL6B3937A5D230E335", mode: "playlist", off: ["video", "audio", "photos", "thumbnail", "subtitles"], show: showList },
-};
-const folder = `<span class="soft">${icon("folder")}Downloads</span>`;
-const go = (words) => `<button type="button" class="go">${icon("download")}<span>${words}</span></button>`;
-
-function secondsOf(words) {
-  const parts = words.trim().split(":").map(Number);
-  return parts.some(Number.isNaN) ? null : parts.reduce((sum, part) => sum * 60 + part, 0);
-}
-
-function showFilm(part) {
-  card.innerHTML = `
-    <div class="about"><span class="pic" style="--pic:url(${FILM.picture})"><i>${FILM.time}</i></span><span><b>${FILM.title}</b><small>YouTube · Blender</small></span></div>
-    ${part ? `<div class="acts"><span>Only save</span><input class="time" value="1:20" aria-label="From"><span>to</span><input class="time" value="2:45" aria-label="To"><small data-hint></small></div>` : ""}
-    <div class="acts"><select aria-label="Quality"></select><span class="soft">${icon("options")}Options</span>${folder}${go("Download")}</div>`;
-  const pick = $("select", card);
-  const times = $$(".time", card);
-  let share = 1;
-  const refresh = () => {
-    if (part) {
-      const [from, to] = times.map((time) => secondsOf(time.value));
-      const right = from !== null && to !== null && from < to && to <= FILM.length;
-      share = right ? (to - from) / FILM.length : 1;
-      $("[data-hint]", card).textContent = right ? `${clock(to - from)} of ${FILM.time}` : `Something between 0:00 and ${FILM.time}`;
-      $(".go", card).disabled = !right;
-    }
-    const chosen = Math.max(0, pick.selectedIndex);
-    pick.innerHTML = QUALITIES.map(([name, size]) => `<option>${name} · ${megabytes(size * share)}</option>`).join("");
-    pick.selectedIndex = pick.dataset.ready ? chosen : 2;
-    pick.dataset.ready = "yes";
-  };
-  refresh();
-  times.forEach((time) => time.addEventListener("input", refresh));
-  $(".go", card).onclick = () => {
-    const [name, size] = QUALITIES[pick.selectedIndex];
-    addJob({ title: FILM.title, picture: FILM.picture, time: part ? clock(share * FILM.length) : FILM.time, about: `YouTube · ${name.split(" ")[0]}${part ? ` · ${times[0].value} to ${times[1].value}` : ""}`, size: size * share });
-  };
-}
-
-function showPhotos() {
-  const taken = PHOTOS.map((_, number) => number !== 1);
-  card.innerHTML = `
-    <div class="about"><span><b>Views from orbit</b><small>Instagram · NASA · 5 photos</small></span></div>
-    <div class="sumline"><span data-count></span><span data-size></span></div>
-    <div class="tiles">${PHOTOS.map((_, number) => `<button type="button" aria-label="Photo ${number + 1}" style="--pic:url(img/photo-${number + 1}.webp)"></button>`).join("")}</div>
-    <div class="acts"><select aria-label="Format"><option>Original · JPG</option><option>PNG</option><option>JPG, up to 2048 pixels</option></select><span class="soft">${icon("options")}Options</span>${folder}${go("")}</div>`;
-  const size = () => PHOTOS.reduce((sum, one, number) => sum + (taken[number] ? one : 0), 0);
-  const count = () => taken.filter(Boolean).length;
-  const refresh = () => {
-    $$(".tiles button", card).forEach((tile, number) => tile.setAttribute("aria-pressed", String(taken[number])));
-    $("[data-count]", card).textContent = `${count()} of 5 photos`;
-    $("[data-size]", card).textContent = megabytes(size());
-    $(".go span", card).textContent = `Download ${count()} photo${count() === 1 ? "" : "s"}`;
-    $(".go", card).disabled = !count();
-  };
-  $$(".tiles button", card).forEach((tile, number) => tile.addEventListener("click", () => {
-    taken[number] = !taken[number];
-    refresh();
-  }));
-  $(".go", card).onclick = () => addJob({ title: "Views from orbit", picture: "img/photo-1.webp", about: `Instagram · ${count()} photo${count() === 1 ? "" : "s"}`, size: size() });
-  refresh();
-}
-
-function showList() {
-  card.innerHTML = `
-    <div class="about"><span><b>Blender Open Movies</b><small>YouTube · 9 videos</small></span></div>
-    <div class="sumline"><span data-count></span><span data-size></span></div>
-    <div class="picks">${LIST.map(([name, time, size], number) => `<label><input type="checkbox"${number === 4 ? "" : " checked"}><span>${name}</span><small>${time}</small><small>${size} MB</small></label>`).join("")}</div>
-    <div class="acts"><select aria-label="Quality"><option>Up to 1080p</option></select><span class="soft">${icon("options")}Options</span>${folder}${go("")}</div>`;
-  const boxes = $$("input", card);
-  const size = () => LIST.reduce((sum, one, number) => sum + (boxes[number].checked ? one[2] : 0), 0);
-  const count = () => boxes.filter((box) => box.checked).length;
-  const refresh = () => {
-    $("[data-count]", card).textContent = `${count()} of 9 videos`;
-    $("[data-size]", card).textContent = count() ? megabytes(size()) : "";
-    $(".go span", card).textContent = `Download ${count()} video${count() === 1 ? "" : "s"}`;
-    $(".go", card).disabled = !count();
-  };
-  boxes.forEach((box) => box.addEventListener("change", refresh));
-  $(".go", card).onclick = () => addJob({ title: "Blender Open Movies", picture: "img/cosmos.webp", about: `YouTube · ${count()} video${count() === 1 ? "" : "s"}`, size: size() });
-  refresh();
-}
-
-function countRunning() {
-  $("[data-running]").textContent = $$(".row.busy", rows).length || "";
-}
-
-function addJob({ title, picture, time, about, size }) {
-  const row = document.createElement("li");
-  row.className = "row busy new";
-  row.innerHTML = `
-    <span class="pic" style="--pic:url(${picture})">${time ? `<i>${time}</i>` : ""}</span>
-    <span class="what"><b>${title}</b><small></small><span class="track"><i></i></span></span>
-    <span class="do"><button type="button" data-hold aria-label="Pause">${icon("pause")}</button><button type="button" data-drop aria-label="Remove">${icon("close")}</button></span>`;
-  rows.prepend(row);
-  while (rows.children.length > 5) rows.lastElementChild.remove();
-  const line = $("small", row);
-  const bar = $(".track i", row);
-  const hold = $("[data-hold]", row);
-  const seconds = between(4, size / 42, 9);
-  let done = 0;
-  let running = true;
-  let last = performance.now();
-  let drawn = 0;
-
-  const draw = (speed) => {
-    const percent = `${Math.floor(done / size * 100)}%`;
-    const part = `${percent} · ${megabytes(done)} of ${megabytes(size)}`;
-    if (narrow.matches) line.textContent = running ? `${percent} · ${megabytes(done)}` : `Paused · ${percent}`;
-    else line.textContent = running ? `${about} · ${part} · ${speed.toFixed(1)} MB/s · ${Math.max(1, Math.ceil((size - done) / speed))} s left` : `${about} · Paused · ${part}`;
-    bar.style.width = `${done / size * 100}%`;
-  };
-  const step = (now) => {
-    if (!row.isConnected) return;
-    const speed = size / seconds * (1 + 0.16 * Math.sin(now / 420) + 0.07 * Math.sin(now / 97));
-    if (running) done = Math.min(size, done + speed * Math.min(0.25, (now - last) / 1000));
-    last = now;
-    if (now - drawn > 120) {
-      drawn = now;
-      draw(speed);
-    }
-    if (done < size) {
-      requestAnimationFrame(step);
-      return;
-    }
-    row.classList.remove("busy");
-    line.textContent = `${about} · ${megabytes(size)}`;
-    $(".track", row).remove();
-    $(".do", row).innerHTML = icon("play") + icon("folder") + icon("more");
-    countRunning();
-  };
-  hold.addEventListener("click", () => {
-    running = !running;
-    row.classList.toggle("paused", !running);
-    hold.innerHTML = icon(running ? "pause" : "play");
-    hold.setAttribute("aria-label", running ? "Pause" : "Go on");
-    drawn = 0;
-  });
-  $("[data-drop]", row).addEventListener("click", () => {
-    row.remove();
-    countRunning();
-  });
-  countRunning();
-  requestAnimationFrame(step);
-}
-
-let turn = 0;
-let touched = false;
-stage.addEventListener("pointerdown", () => { touched = true; });
-
-function setMode(play) {
-  for (const mode of $$("[data-mode]")) {
-    mode.classList.toggle("on", mode.dataset.mode === play.mode);
-    mode.classList.toggle("off", play.off.includes(mode.dataset.mode));
+function placeMoods() {
+  for (const stop of MOODS) {
+    const box = stop.element.getBoundingClientRect();
+    stop.at = box.top + scrollY + box.height / 2 - innerHeight / 2;
   }
-  // On a phone the row is wider than the window, so bring the chosen one into view.
-  const bar = $(".modes");
-  const on = $(".on", bar);
-  const left = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
-  bar.scrollTo({ left, behavior: calm ? "auto" : "smooth" });
-  bar.classList.toggle("moved", left > 0);
+  MOODS[0].at = 0;
 }
 
-async function start(name, byItself = false) {
-  const mine = ++turn;
-  const play = PLAYS[name];
-  for (const button of $$("[data-play]")) button.setAttribute("aria-pressed", String(button.dataset.play === name));
-  card.hidden = false;
+function lightFor(place) {
+  const after = MOODS.findIndex((stop) => stop.at > place);
+  if (after === 0) return MOODS[0].mood;
+  if (after < 0) return MOODS.at(-1).mood;
+  const [from, to] = [MOODS[after - 1], MOODS[after]];
+  const share = smooth((place - from.at) / (to.at - from.at));
+  return Object.fromEntries(Object.keys(from.mood).map((name) => [name, mix(from.mood[name], to.mood[name], share)]));
+}
+
+placeMoods();
+new ResizeObserver(placeMoods).observe(document.body);
+
+/* ----------------------------------------------- what happens while you scroll */
+
+const frame = $("[data-win]");
+const hold = $("#hold");
+const holdWords = { percent: $("[data-percent]"), state: $("[data-status]"), amount: $("[data-amount]"), rail: $("[data-rail]") };
+const SIZE = 280;
+let furthest = 0;
+let shown = 0;
+let movedAt = -1e4;
+let oldState = "";
+
+function leanWindow() {
+  // It lies back a little at first, and stands up when you come closer.
+  const away = between(0, (frame.getBoundingClientRect().top - innerHeight * 0.16) / (innerHeight * 0.5), 1);
+  frame.style.setProperty("--lean", away.toFixed(4));
+  frame.classList.toggle("flat", away === 0);
+}
+
+function followHold(now) {
+  const box = hold.getBoundingClientRect();
+  // It is complete a little before the page goes on, so that everybody sees it finish.
+  const share = between(0, -box.top / ((box.height - innerHeight) * 0.9), 1);
+  if (box.top > innerHeight * 0.6) furthest = 0;
+  // A download never runs backwards, so scrolling up does not take anything away.
+  if (share > furthest) {
+    furthest = share;
+    movedAt = now;
+  }
+  const coming = between(0, 1 - box.top / (innerHeight * 0.75), 1);
+  const going = between(0, box.bottom / innerHeight, 1);
+  sky.want({ filled: Math.min(coming, going) });
+}
+
+function drawHold(passed, now) {
+  shown = furthest < shown - 0.2 ? furthest : mix(shown, furthest, 1 - Math.exp(-passed * 9));
+  if (furthest - shown < 0.002) shown = furthest;
+  const state = furthest === 1 && shown > 0.99 ? "done" : now - movedAt < 320 || furthest - shown > 0.004 ? "running" : "paused";
+  holdWords.percent.textContent = `${state === "done" ? 100 : Math.floor(shown * 100 + 0.001)}%`;
+  holdWords.amount.textContent = state === "done" ? `${SIZE} MB` : `${Math.round(shown * SIZE)} MB of ${SIZE} MB`;
+  holdWords.rail.style.transform = `scaleX(${shown})`;
+  sky.want({ fill: shown, awake: state === "paused" ? 0 : 1 });
+  if (state === oldState) return;
+  oldState = state;
+  hold.dataset.state = state;
+  holdWords.state.textContent = { running: "Downloading", paused: "Paused", done: "Saved" }[state];
+}
+
+function follow() {
+  sky.want(lightFor(scrollY));
   if (!calm) {
-    card.innerHTML = '<div class="reading"><i></i><span><i></i><i></i></span></div>';
-    field.classList.add("typing");
-    // Pasted text comes at once, but seeing it arrive is what makes it clear.
-    for (let letters = 0; letters <= play.link.length; letters += 2) {
-      field.textContent = play.link.slice(0, letters + 1);
-      await wait(14);
-      if (mine !== turn) return;
-    }
-    setMode(play);
-    await wait(700);
-    if (mine !== turn) return;
-    field.classList.remove("typing");
+    leanWindow();
+    followHold(performance.now());
   }
-  field.textContent = play.link;
-  setMode(play);
-  play.show();
-  if (!byItself) return;
-  await wait(1300);
-  if (mine !== turn || touched) return;
-  const button = $(".go", card);
-  button.classList.add("pressed");
-  await wait(170);
-  button.classList.remove("pressed");
-  button.click();
 }
 
-for (const button of $$("[data-play]")) button.addEventListener("click", () => start(button.dataset.play));
-$("[data-clear]").addEventListener("click", () => {
-  turn += 1;
-  field.classList.remove("typing");
-  field.textContent = "";
-  card.hidden = true;
-  for (const button of $$("[data-play]")) button.setAttribute("aria-pressed", "false");
-});
-if (calm) start("video");
-else {
-  setMode(PLAYS.video);
-  showFilm(false);
-  whenSeen(app, 0.35, () => touched || start("video", true));
+addEventListener("scroll", follow, { passive: true });
+addEventListener("resize", follow);
+follow();
+if (calm) {
+  hold.dataset.state = "paused";
+  holdWords.rail.style.transform = "scaleX(.43)";
+  $("[data-how]").textContent = "Pause a download, close ClipDock, switch off your PC. Later it goes on from the same place, not from zero.";
+} else {
+  let stop = null;
+  whileSeen(hold, (visible) => {
+    stop?.();
+    stop = visible ? eachFrame(drawHold) : null;
+    if (!visible) sky.want({ filled: 0 });
+  });
 }
 
 /* ------------------------------------------------------- does it work with ...? */
@@ -325,8 +168,10 @@ else {
 const ask = $("#site");
 const answer = $("[data-answer]");
 const wall = $("[data-wall]");
-const names = $$("li", wall).map((item) => ({ item, name: item.textContent, key: plain(item.textContent) }));
+const lanesHome = $("[data-lanes]");
+const names = $$("li", wall).map((item) => ({ marks: [item], name: item.textContent, key: plain(item.textContent) }));
 const usual = answer.textContent;
+const lanes = [];
 const NICKNAMES = {
   twitter: "x", insta: "instagram", ig: "instagram", fb: "facebook", facebok: "facebook", yt: "youtube", ytmusic: "youtubemusic", shorts: "youtubeshorts", reels: "facebookreels", tiktoc: "tiktok",
   snap: "snapchat", tg: "telegram", archiveorg: "internetarchive", nyt: "newyorktimes", f1: "formula1", yallakoora: "yallakora", elyoum7: "youm7", iheartradio: "iheart",
@@ -334,7 +179,7 @@ const NICKNAMES = {
 const LOCKED = ["Netflix", "Disney+", "Prime Video", "Amazon Prime", "Hulu", "Max", "HBO Max", "Peacock", "Paramount+", "Apple TV+", "Apple Music", "Spotify", "Tidal", "Deezer", "Crunchyroll", "Shahid"];
 const TROUBLE = {
   "Sky News": "it only opens for a real browser", Newgrounds: "it only opens for a real browser", "C-SPAN": "it only opens for a real browser", IMDb: "it only opens for a real browser",
-  "Khan Academy": "it only opens for a real browser", NBA: "it moved to a locked player. The NBA's YouTube channel works", UEFA: "it uses a player nobody has support for yet",
+  "Khan Academy": "it only opens or a real browser", NBA: "it moved to a locked player. The NBA's YouTube channel works", UEFA: "it uses a player nobody has support for yet",
   Audiomack: "it changed its site, and the fix has not arrived yet", "Al Jazeera": "it could not be reached when it was tried", "Google Drive": "it gave no answer when it was tried",
 };
 
@@ -346,33 +191,106 @@ function together(words) {
   return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
-function say(strong, rest) {
+function tell(strong, rest) {
   answer.replaceChildren(Object.assign(document.createElement("b"), { textContent: strong }), ` ${rest}`);
 }
 
-ask.addEventListener("input", () => {
+function look() {
   const typed = plain(ask.value.replace(/^https?:\/\/(www\.|m\.)?/, "").replace(/\.(com|net|org|tv|co|be).*$/, ""));
   const key = NICKNAMES[typed] ?? typed;
   const fits = (other) => (key.length < 3 ? other === key || (key.length === 2 && other.startsWith(key)) : other.includes(key));
   const hits = key ? names.filter(({ key: other }) => fits(other) || (key === "x" && other === "xphotos")) : [];
-  wall.classList.toggle("searching", Boolean(key));
-  for (const { item } of names) item.classList.remove("hit");
-  hits.forEach(({ item }) => item.classList.add("hit"));
+  for (const home of [wall, lanesHome]) home.classList.toggle("searching", Boolean(key));
+  for (const one of names) for (const mark of one.marks) mark.classList.toggle("hit", hits.includes(one));
+  for (const lane of lanes) {
+    // Every row with a match glides until the match is in the middle.
+    const found = lane.items.find((item) => item.classList.contains("hit"));
+    lane.aim = found ? found.offsetLeft + found.offsetWidth / 2 - innerWidth / 2 - lane.width / 2 : null;
+    lane.element.classList.toggle("found", Boolean(found));
+  }
   const locked = key.length > 2 && LOCKED.find((name) => plain(name).startsWith(key));
   const trouble = key.length > 2 && Object.keys(TROUBLE).find((name) => plain(name).startsWith(key));
   if (!key) answer.textContent = usual;
-  else if (hits.length && !(trouble && plain(trouble) === key)) say("Yes.", `${together(hits.slice(0, 5).map(({ name }) => name))} ${hits.length === 1 ? "was" : "were"} tried and worked.`);
-  else if (locked) say("No.", `${locked} locks its files, and ClipDock doesn't break locks.`);
-  else if (trouble) say("Not right now.", `${trouble}: ${TROUBLE[trouble]}.${hits.length ? ` ${together(hits.map(({ name }) => name))} works.` : ""}`);
-  else if (key.length > 2) say("Maybe.", "It isn't on this list, but ClipDock knows more than a thousand sites. Paste a link and see.");
+  else if (hits.length && !(trouble && plain(trouble) === key)) tell("Yes.", `${together(hits.slice(0, 5).map(({ name }) => name))} ${hits.length === 1 ? "was" : "were"} tried and worked.`);
+  else if (locked) tell("No.", `${locked} locks its files, and ClipDock doesn't break locks.`);
+  else if (trouble) tell("Not right now.", `${trouble}: ${TROUBLE[trouble]}.${hits.length ? ` ${together(hits.map(({ name }) => name))} works.` : ""}`);
+  else if (key.length > 2) tell("Maybe.", "It isn't on this list, but ClipDock knows more than a thousand sites. Paste a link and see.");
   else answer.textContent = usual;
-});
+}
+
+ask.addEventListener("input", look);
+
+function layLanes() {
+  const count = narrow.matches ? 8 : 6;
+  if (lanes.length !== count) {
+    for (const one of names) one.marks.length = 1;
+    lanes.length = 0;
+    lanesHome.replaceChildren();
+    for (let number = 0; number < count; number += 1) {
+      const element = document.createElement("div");
+      element.className = "lane";
+      const mine = names.filter((_, index) => index % count === number);
+      const items = [0, 1, 2].flatMap((copy) => mine.map((one, place) => {
+        const mark = Object.assign(document.createElement("b"), { textContent: one.name });
+        if (place * count + number < 24) mark.classList.add("known");
+        one.marks.push(mark);
+        element.append(mark);
+        return copy === 1 ? mark : null;
+      })).filter(Boolean);
+      lanesHome.append(element);
+      lanes.push({ element, items, offset: null, speed: (number % 2 ? -1 : 1) * (20 + (number * 7) % 13), aim: null, slow: 1 });
+    }
+  }
+  for (const [number, lane] of lanes.entries()) {
+    lane.width = lane.element.scrollWidth / 3;
+    // The names everybody knows come first.
+    lane.offset ??= lane.width / 2 - innerWidth * (0.10 + (number * 0.37) % 0.16);
+  }
+  look();
+}
 
 if (!calm) {
+  document.documentElement.classList.add("lanes-run");
+  layLanes();
+  document.fonts?.ready.then(layLanes);
+  addEventListener("resize", layLanes);
+  let rush = 0;
+  let before = scrollY;
+  let over = null;
+  lanesHome.addEventListener("pointermove", ({ target, pointerType }) => { over = pointerType === "mouse" ? target.closest(".lane") : null; });
+  lanesHome.addEventListener("pointerleave", () => { over = null; });
+  lanesHome.addEventListener("click", ({ target }) => {
+    if (target.tagName !== "B") return;
+    ask.value = target.textContent;
+    look();
+  });
+  const drift = (passed) => {
+    const quick = passed > 0 ? (scrollY - before) / passed : 0;
+    before = scrollY;
+    rush = mix(rush, between(-1, quick / 2600, 1), 1 - Math.exp(-passed * 5));
+    for (const lane of lanes) {
+      lane.slow = mix(lane.slow, over === lane.element ? 0.08 : 1, 1 - Math.exp(-passed * 6));
+      if (lane.aim === null) lane.offset += (lane.speed * lane.slow + Math.sign(lane.speed) * Math.abs(rush) * 260) * passed;
+      else {
+        const far = ((lane.aim - lane.offset) % lane.width + lane.width * 1.5) % lane.width - lane.width / 2;
+        lane.offset += far * (1 - Math.exp(-passed * 4.5));
+      }
+      lane.offset = (lane.offset % lane.width + lane.width) % lane.width;
+      // Three copies lie side by side, and the screen looks at the middle of them.
+      lane.element.style.transform = `translate3d(${-(lane.offset + lane.width / 2).toFixed(2)}px, 0, 0)`;
+    }
+  };
+  let stop = null;
+  whileSeen(lanesHome, (visible) => {
+    stop?.();
+    before = scrollY;
+    stop = visible ? eachFrame(drift) : null;
+  });
+
   const examples = ["TikTok", "Instagram", "Netflix", "Reddit", "SoundCloud", "Facebook", "X", "YouTube"];
-  let shown = 0;
+  let example = 0;
   setInterval(() => {
-    if (document.activeElement !== ask && !ask.value) ask.placeholder = examples[shown = (shown + 1) % examples.length];
+    if (document.activeElement !== ask && !ask.value) ask.placeholder = examples[example = (example + 1) % examples.length];
   }, 2400);
 }
 
@@ -383,20 +301,25 @@ const SIDE = 8;
 const cut = $("[data-cut]");
 const reel = $("[data-reel]");
 const screen = $("[data-screen]");
+const movie = $("[data-movie]");
 const chosen = $("[data-chosen]");
+const needle = $("[data-needle]");
 const ends = Object.fromEntries($$("[data-end]").map((end) => [end.dataset.end, end]));
 const part = { from: 80, to: 165 };
 let playing = part.from;
 let held = false;
+let touched = false;
+let allowed = true;
 
 function frameAt(seconds) {
   const number = between(0, Math.round(seconds / FILM.length * (FRAMES - 1)), FRAMES - 1);
   return `${(number % SIDE) / (SIDE - 1) * 100}% ${Math.floor(number / SIDE) / (SIDE - 1) * 100}%`;
 }
 
-function look(seconds) {
+function showMoment(seconds) {
   screen.style.backgroundPosition = frameAt(seconds);
   $("[data-now]").textContent = clock(seconds);
+  needle.style.left = `${seconds / FILM.length * 100}%`;
 }
 
 const pieces = Array.from({ length: 14 }, (_, number) => `<i style="background-position:${frameAt((number + 0.5) / 14 * FILM.length)}"></i>`).join("");
@@ -415,19 +338,47 @@ function drawPart() {
     end.setAttribute("aria-valuetext", clock(part[name]));
   }
   $("[data-span]").textContent = `${clock(part.from)} to ${clock(part.to)}`;
-  $("[data-saves]").textContent = `${megabytes(282 * wide)} instead of 282 MB`;
+  $("[data-saves]").textContent = `${megabytes(FILM.size * wide)} instead of ${FILM.size} MB`;
 }
 
 function setEnd(name, seconds) {
   if (name === "from") part.from = between(0, seconds, part.to - 5);
   else part.to = between(part.from + 5, seconds, FILM.length);
   drawPart();
-  look(part[name]);
+  showMoment(part[name]);
 }
+
+function grab() {
+  held = touched = true;
+  // While somebody drags, the small pictures are quicker than any film.
+  screen.classList.remove("rolling");
+  movie.pause();
+}
+
+function letGo() {
+  held = false;
+  playing = part.from;
+  roll();
+}
+
+function roll() {
+  if (calm || !movie.src || movie.readyState < 1) return;
+  movie.currentTime = part.from;
+  movie.play().catch(({ name }) => {
+    // Some phones play nothing by themselves while they save power.
+    if (name !== "NotAllowedError") return;
+    allowed = false;
+    screen.classList.remove("rolling");
+  });
+}
+
+// Some hosts cannot jump inside a film. Then the small pictures stay.
+movie.addEventListener("seeked", () => { if (!held && allowed && Math.abs(movie.currentTime - part.from) < 3) screen.classList.add("rolling"); });
+movie.addEventListener("loadedmetadata", () => touched || introDone ? roll() : null);
 
 for (const [name, end] of Object.entries(ends)) {
   end.addEventListener("pointerdown", (event) => {
-    held = true;
+    grab();
     end.setPointerCapture(event.pointerId);
   });
   end.addEventListener("pointermove", (event) => {
@@ -435,18 +386,20 @@ for (const [name, end] of Object.entries(ends)) {
     const area = reel.getBoundingClientRect();
     setEnd(name, (event.clientX - area.left) / area.width * FILM.length);
   });
-  end.addEventListener("lostpointercapture", () => { held = false; playing = part.from; });
+  end.addEventListener("lostpointercapture", letGo);
   end.addEventListener("keydown", (event) => {
     const by = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -30, PageUp: 30 }[event.key];
     if (!by) return;
     event.preventDefault();
+    grab();
     setEnd(name, part[name] + by);
   });
+  end.addEventListener("keyup", () => held && letGo());
 }
 
 let grip = null;
 chosen.addEventListener("pointerdown", (event) => {
-  held = true;
+  grab();
   grip = { x: event.clientX, from: part.from, long: part.to - part.from };
   chosen.setPointerCapture(event.pointerId);
 });
@@ -456,102 +409,208 @@ chosen.addEventListener("pointermove", (event) => {
   part.from = between(0, grip.from + moved, FILM.length - grip.long);
   part.to = part.from + grip.long;
   drawPart();
-  look(part.from);
+  showMoment(part.from);
 });
-chosen.addEventListener("lostpointercapture", () => { grip = null; held = false; playing = part.from; });
+chosen.addEventListener("lostpointercapture", () => {
+  grip = null;
+  letGo();
+});
 
+let introDone = calm;
 drawPart();
-look(part.from);
+showMoment(part.from);
 // All frames of the film are one picture of 800 KB, so it waits until it is nearly in view.
 new IntersectionObserver((entries, watcher) => {
   if (!entries.some((entry) => entry.isIntersecting)) return;
   watcher.disconnect();
   cut.classList.add("ready");
+  if (!calm && !thrifty) movie.src = movie.dataset.src;
 }, { rootMargin: "900px" }).observe(cut);
+
 if (!calm) {
-  let near = false;
-  new IntersectionObserver(([entry]) => { near = entry.isIntersecting; }).observe(cut);
-  setInterval(() => {
-    if (!near || held) return;
-    playing += FILM.length / FRAMES;
-    if (playing >= part.to) playing = part.from;
-    look(playing);
-  }, 420);
+  // The whole film first, and then the two ends come in by themselves.
+  whenSeen(cut, 0.55, () => {
+    if (touched) return;
+    let spent = 0;
+    const stop = eachFrame((passed) => {
+      spent += passed;
+      const share = 1 - (1 - between(0, (spent - 0.35) / 1.7, 1)) ** 4;
+      if (touched || share >= 1) {
+        stop();
+        introDone = true;
+        if (touched) return;
+        Object.assign(part, { from: 80, to: 165 });
+        drawPart();
+        roll();
+        return;
+      }
+      part.from = mix(0, 80, share);
+      part.to = mix(FILM.length, 165, share);
+      drawPart();
+      showMoment(part.from);
+    });
+  });
+  let stop = null;
+  let waited = 0;
+  whileSeen(cut, (visible) => {
+    stop?.();
+    stop = null;
+    if (!visible) {
+      movie.pause();
+      return;
+    }
+    if (introDone && !held) roll();
+    stop = eachFrame((passed) => {
+      if (held || !introDone) return;
+      if (screen.classList.contains("rolling")) {
+        const now = movie.currentTime;
+        if (now >= part.to || now < part.from - 1) movie.currentTime = part.from;
+        else showMoment(now);
+        return;
+      }
+      // Without the film, for example on a slow connection, the small pictures go on.
+      waited += passed;
+      if (waited < 0.42) return;
+      waited = 0;
+      playing += FILM.length / FRAMES;
+      if (playing >= part.to) playing = part.from;
+      showMoment(playing);
+    });
+  });
 }
 
-/* -------------------------------------------------------------- stops, goes on */
+/* --------------------------------------------------- small scenes that show it */
 
-const SIZE = 280;
-const hold = $("[data-hold]");
-const holdButton = $("[data-hold-button]");
-let share = 0.43;
-let state = "paused";
-let before = 0;
+const SCENES = {
+  music: (scene) => {
+    scene.innerHTML = `<div class="wave">${Array.from({ length: 34 }, (_, n) => `<i style="--n:${n};--h:${(0.22 + 0.78 * Math.abs(Math.sin(n * 0.9) * Math.cos(n * 0.37 + 0.4))).toFixed(2)};--d:${(-((n * 37) % 17) / 10).toFixed(1)}s"></i>`).join("")}</div>`;
+  },
+  photos: (scene) => {
+    scene.innerHTML = `<div class="fan">${[1, 3, 4, 5, 2].map((number, place) => `<img src="img/photo-${number}.webp" alt="" loading="lazy" style="--n:${place}">`).join("")}</div>`;
+    const cards = $$("img", scene);
+    return [1500, () => {
+      const top = cards.shift();
+      top.classList.add("away");
+      cards.forEach((one, place) => one.style.setProperty("--n", place));
+      setTimeout(() => {
+        top.classList.remove("away");
+        top.style.setProperty("--n", cards.length);
+        cards.push(top);
+      }, 420);
+    }];
+  },
+  playlists: (scene) => {
+    const films = [["Big Buck Bunny", 208], ["Sintel", 311], ["Tears of Steel", 257], ["Glass Half", 41]];
+    scene.innerHTML = `<ul class="ticks">${films.map(([name, size]) => `<li><i>${icon("check")}</i><span>${name}</span><em>${size} MB</em></li>`).join("")}</ul>`;
+    const lines = $$("li", scene);
+    let step = 0;
+    return [620, () => {
+      step = (step + 1) % 10;
+      lines.forEach((line, place) => line.classList.toggle("on", step > place && !(place === 1 && step > 5) && step < 10));
+    }, 6];
+  },
+  subtitles: (scene) => {
+    const lines = ["Good morning.", "A butterfly!", "It's looking at me.", "Don't move."];
+    scene.innerHTML = '<div class="srt"><small></small><p></p></div>';
+    const [time, words] = [$("small", scene), $("p", scene)];
+    let step = 0;
+    return [70, () => {
+      const line = lines[Math.floor(step / 34) % lines.length];
+      const from = 12 + (Math.floor(step / 34) % lines.length) * 4;
+      time.textContent = `00:00:${from},000 --> 00:00:${from + 3},200`;
+      words.textContent = line.slice(0, step % 34);
+      step += 1;
+    }, 30];
+  },
+  many: (scene) => {
+    scene.innerHTML = `<div class="pours">${[3.4, 5.2, 4.1, 6.3, 2.9].map((seconds, place) => `<p style="--s:${seconds}s;--d:${-place * 1.3}s"><i></i></p>`).join("")}</div>`;
+  },
+  browser: (scene) => {
+    scene.innerHTML = `<div class="tab"><p><i></i><i></i><i></i><span>instagram.com/reel/</span></p><b><img src="img/icon-32.png" width="16" height="16" alt="">Save with ClipDock</b></div><img class="dock" src="img/icon-192.png" width="54" height="54" alt=""><span class="flying">${icon("link")}</span><svg class="hand" viewBox="0 0 24 24"><path d="M5 3l14 8.5-6.2 1.3L9.8 19z"/></svg>`;
+  },
+  engine: (scene) => {
+    scene.innerHTML = '<svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50"/><circle class="run" cx="60" cy="60" r="50" pathLength="100"/><path d="m43 61 12 12 24-26" pathLength="100"/></svg>';
+  },
+  looks: (scene) => {
+    const all = ["dark", "aurora", "dawn", "midnight", "matcha", "dusk", "paper", "mocha", "pop", "light"];
+    scene.innerHTML = '<div class="mini"><span><i></i><i></i><i></i></span><p><b></b><b></b><b></b></p></div>';
+    const mini = $(".mini", scene);
+    let step = 0;
+    mini.dataset.look = all[0];
+    return [1300, () => { mini.dataset.look = all[step = (step + 1) % all.length]; }];
+  },
+};
 
-function drawHold() {
-  $("[data-fill]").style.transform = `scaleX(${share})`;
-  $("[data-percent]").textContent = `${Math.floor(share * 100)}%`;
-  $("[data-state]").textContent = { paused: "Paused", running: "Downloading", done: "Saved" }[state];
-  $("[data-amount]").textContent = state === "done" ? `${SIZE} MB` : `${Math.round(share * SIZE)} MB of ${SIZE} MB`;
-  hold.classList.toggle("stopped", state === "paused");
-}
-
-function setHold(wanted) {
-  state = wanted;
-  holdButton.innerHTML = icon(state === "running" ? "pause" : "play");
-  holdButton.setAttribute("aria-label", { paused: "Go on", running: "Pause", done: "Once more" }[state]);
-  before = performance.now();
-  drawHold();
-  if (state === "running") requestAnimationFrame(moveHold);
-}
-
-function moveHold(now) {
-  if (state !== "running") return;
-  share = Math.min(1, share + Math.max(0, now - before) / 9000);
-  before = now;
-  if (share >= 1) setHold("done");
-  else {
-    drawHold();
-    requestAnimationFrame(moveHold);
+for (const scene of $$("[data-scene]")) {
+  const [every, act, still = 0] = SCENES[scene.dataset.scene](scene) ?? [];
+  if (calm) {
+    for (let times = 0; times < still; times += 1) act();
+    continue;
   }
-}
-
-holdButton.addEventListener("click", () => {
-  if (state === "done") share = 0;
-  setHold(state === "running" ? "paused" : "running");
-});
-drawHold();
-if (!calm) {
-  whenSeen($(".big"), 0.6, () => {
-    if (state !== "paused" || share !== 0.43) return;
-    share = 0.12;
-    setHold("running");
-    const stopAt = () => {
-      if (state !== "running") return;
-      if (share >= 0.43) setHold("paused");
-      else requestAnimationFrame(stopAt);
-    };
-    requestAnimationFrame(stopAt);
+  let waited = 0;
+  let stop = null;
+  whileSeen(scene, (visible) => {
+    scene.classList.toggle("live", visible);
+    stop?.();
+    stop = visible && act ? eachFrame((passed) => {
+      waited += passed * 1000;
+      if (waited < every) return;
+      waited = 0;
+      act();
+    }) : null;
   });
 }
 
 /* -------------------------------------------------------------------- the film */
 
+const cinema = $(".cinema");
 const video = $("[data-video]");
+const preview = $("[data-preview]");
 const startButton = $("[data-start]");
 video.controls = false;
 
 function playFilm() {
+  cinema.classList.add("on");
+  preview.pause();
   startButton.hidden = true;
   video.controls = true;
   video.play().catch(() => {});
 }
 
 startButton.addEventListener("click", playFilm);
-video.addEventListener("click", () => startButton.hidden || playFilm());
+$(".plain[href='#film']").addEventListener("click", playFilm);
+// The lights go down while it plays.
+video.addEventListener("play", () => sky.want({ hush: 1 }));
+video.addEventListener("pause", () => sky.want({ hush: 0 }));
 video.addEventListener("ended", () => {
+  cinema.classList.remove("on");
   startButton.hidden = false;
   video.controls = false;
-  video.load();
+  if (!calm) preview.play().catch(() => {});
 });
-$(".plain[href='#film']").addEventListener("click", playFilm);
+if (!calm && !thrifty) {
+  whileSeen(cinema, (visible) => {
+    if (!visible || cinema.classList.contains("on")) {
+      preview.pause();
+      return;
+    }
+    if (!preview.src) preview.src = preview.dataset.src;
+    preview.play().catch(() => {});
+  }, "200px");
+}
+
+/* ------------------------------------------------------- headlines that arrive */
+
+if (!calm) {
+  for (const line of $$("[data-rise]")) {
+    line.setAttribute("aria-label", line.textContent);
+    line.innerHTML = line.innerHTML.split(/\s*<br>\s*/).map((row) => (
+      row.trim().split(/\s+/).map((one) => `<span class="w" aria-hidden="true"><span>${one}</span></span>`).join(" ")
+    )).join("<br>");
+    $$(".w > span", line).forEach((one, number) => one.style.setProperty("--n", number));
+  }
+  for (const group of $$("[data-soft]")) [...group.children].forEach((one, number) => one.style.setProperty("--n", number));
+  document.documentElement.classList.add("arrives");
+  for (const one of $$("[data-rise], [data-soft]")) whenSeen(one, 0.15, () => one.classList.add("here"));
+}
+wait(60).then(() => document.documentElement.classList.add("awake"));

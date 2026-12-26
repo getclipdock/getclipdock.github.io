@@ -6,7 +6,8 @@
 <title>ClipDock for Windows: save videos, music and photos from a link</title>
 <meta name="description" content="Paste a link, get the file. ClipDock is a free Windows app that saves videos, music, photos and playlists from the web to your PC. No ads, no account.">
 <link rel="canonical" href="https://getclipdock.github.io/">
-<meta name="theme-color" content="#0a0f45">
+<meta name="theme-color" content="#05061a">
+<meta name="color-scheme" content="dark">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ClipDock for Windows">
 <meta property="og:description" content="Paste a link, get the file. Free, no ads, no account.">
@@ -20,8 +21,13 @@
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="preload" href="font/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="looks.css">
+<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="window.css">
+<link rel="stylesheet" href="looks.css?v=2">
+<link rel="modulepreload" href="tools.js">
+<link rel="modulepreload" href="sky.js">
+<link rel="modulepreload" href="window.js">
+<script>document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -45,9 +51,10 @@
  }
 }
 </script>
-<script src="app.js" defer></script>
+<script type="module" src="app.js?v=2"></script>
 </head>
 <body>
+<canvas id="sky" aria-hidden="true"></canvas>
 <svg width="0" height="0" class="sprite" aria-hidden="true"><symbol id="i-all" viewBox="0 0 24 24"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol><symbol id="i-active" viewBox="0 0 24 24"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></symbol><symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol><symbol id="i-failed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"/><path d="m9 15 6-6"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol><symbol id="i-video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol><symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol><symbol id="i-photos" viewBox="0 0 24 24"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"/><path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/><circle cx="13" cy="7" r="1" fill="currentColor"/><rect x="8" y="2" width="14" height="14" rx="2"/></symbol><symbol id="i-thumbnail" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol><symbol id="i-subtitles" viewBox="0 0 24 24"><rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4m4 0h2M7 11h2m4 0h4"/></symbol><symbol id="i-playlist" viewBox="0 0 24 24"><path d="M21 5H3"/><path d="M10 12H3"/><path d="M10 19H3"/><path d="M15 12.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997a1 1 0 0 1-1.517-.86z"/></symbol><symbol id="i-queue" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol><symbol id="i-options" viewBox="0 0 24 24"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="i-open" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol><symbol id="i-min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="i-max" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="1.5"/></symbol></svg>
 <a class="skip" href="#sites">Skip the demo</a>
 
@@ -56,14 +63,13 @@
   <a class="get small" tabindex="-1" href="https://github.com/Abdalllah10Ahmed/ClipDock/releases/latest/download/ClipDock-Setup.exe" data-get><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>Download</span></a>
 </div>
 
-<header class="sky" id="top">
-  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <nav class="top wrap" aria-label="Main">
+<header class="wrap" id="top">
+  <nav class="top" aria-label="Main">
     <a class="name" href="#top"><img src="img/icon-192.png" width="40" height="40" alt="">ClipDock</a>
     <span class="links"><a href="#sites">Sites</a><a href="#film">Film</a><a href="#before">Before you install</a><a href="#questions">Questions</a><a href="https://github.com/Abdalllah10Ahmed/ClipDock">GitHub</a></span>
   </nav>
-  <div class="opening wrap">
-    <h1>Paste a link,<br>get the file.</h1>
+  <div class="opening">
+    <h1 aria-label="Paste a link, get the file.">Paste a link,<br>get the <span class="word" data-word><span>file.</span></span></h1>
     <div class="offer">
       <p>A free Windows app that saves videos, music and photos from the web to your PC. No ads, no account.</p>
       <p class="buttons">
@@ -76,8 +82,8 @@
 </header>
 
 <main>
-<section class="stage wrap" aria-label="A working model of ClipDock">
-  <div class="win"><div class="app" data-look="light" id="app">
+<section class="stage" aria-label="A working model of ClipDock">
+  <div class="win" data-win><div class="app" data-look="dark" id="app">
     <aside class="side">
       <b class="brand">ClipDock</b>
       <span class="on"><svg class="i" aria-hidden="true"><use href="#i-all"/></svg>All downloads</span>
@@ -105,17 +111,19 @@
   </div></div>
   <div class="play">
     <div class="try"><span>Try</span>
-      <button type="button" data-play="video" aria-pressed="true">a video</button>
+      <button type="button" data-play="video" aria-pressed="true"><small>a </small>video</button>
+      <button type="button" data-play="song" aria-pressed="false"><small>a </small>song</button>
       <button type="button" data-play="photos" aria-pressed="false">photos</button>
-      <button type="button" data-play="playlist" aria-pressed="false">a playlist</button>
-      <button type="button" data-play="part" aria-pressed="false">only a part</button>
+      <button type="button" data-play="playlist" aria-pressed="false"><small>a </small>playlist</button>
+      <button type="button" data-play="part" aria-pressed="false"><small>only a </small>part</button>
     </div>
     <div class="looks" data-looks role="group" aria-label="Looks"></div>
   </div>
-  <p class="note">This window is a working model in your browser. Press anything, nothing gets saved.</p>
+  <p class="note">This window is a working model in your browser. Press anything, nothing gets saved. Pick a look, and the whole page wears it.</p>
 </section>
 
-<section class="sites wrap" id="sites">
+<section class="sites" id="sites">
+  <div class="wrap">
   <div class="asking"><h2>Does it work with</h2>
   <form class="ask" data-ask onsubmit="return false">
     <label class="hidden" for="site">Name of a site</label>
@@ -123,57 +131,66 @@
   </form></div>
   <p class="answer" data-answer aria-live="polite">Type the name of a site. These were all tried with real links on 24 December 2026, and they worked.</p>
   <ul class="wall" data-wall><li>YouTube</li> <li>YouTube Shorts</li> <li>TikTok</li> <li>Instagram</li> <li>Facebook</li> <li>Facebook Reels</li> <li>X</li> <li>Reddit</li> <li>Reddit share links</li> <li>Threads</li> <li>Snapchat</li> <li>Pinterest</li> <li>LinkedIn</li> <li>Telegram</li> <li>Bluesky</li> <li>Tumblr</li> <li>Weibo</li> <li>VK</li> <li>Truth Social</li> <li>Gettr</li> <li>Vimeo</li> <li>Dailymotion</li> <li>Twitch clips</li> <li>Twitch</li> <li>Kick</li> <li>Rumble</li> <li>Odysee</li> <li>BitChute</li> <li>Bilibili</li> <li>Niconico</li> <li>OK.ru</li> <li>Rutube</li> <li>PeerTube</li> <li>Streamable</li> <li>Imgur</li> <li>9GAG</li> <li>Coub</li> <li>Medal.tv</li> <li>Game Jolt</li> <li>Loom</li> <li>Wistia</li> <li>Vidyard</li> <li>Dropbox</li> <li>Box</li> <li>Internet Archive</li> <li>Wikimedia Commons</li> <li>TED</li> <li>Nebula</li> <li>IGN</li> <li>The Verge</li> <li>Wired</li> <li>Yahoo</li> <li>BBC</li> <li>CNN</li> <li>CBS News</li> <li>NBC News</li> <li>Fox News</li> <li>New York Times</li> <li>Washington Post</li> <li>Bloomberg</li> <li>Reuters</li> <li>AP News</li> <li>The Independent</li> <li>Telemundo</li> <li>NDTV</li> <li>DW</li> <li>France 24</li> <li>Euronews</li> <li>ARTE</li> <li>Tagesschau</li> <li>ZDF</li> <li>RaiPlay</li> <li>NRK</li> <li>SVT Play</li> <li>Globoplay</li> <li>Sky News Arabia</li> <li>RT Arabic</li> <li>CNN Arabic</li> <li>Youm7</li> <li>FilGoal</li> <li>YallaKora</li> <li>ESPN</li> <li>NBC Sports</li> <li>NFL</li> <li>NHL</li> <li>MLB</li> <li>Formula 1</li> <li>Eurosport</li> <li>Instagram photos</li> <li>Facebook photos</li> <li>TikTok photos</li> <li>X photos</li> <li>Threads photos</li> <li>Reddit photos</li> <li>Reddit galleries</li> <li>Pinterest photos</li> <li>Bluesky photos</li> <li>Telegram photos</li> <li>Tumblr photos</li> <li>Imgur albums</li> <li>Flickr photos</li> <li>Flickr albums</li> <li>Unsplash</li> <li>Pexels</li> <li>Pixabay</li> <li>DeviantArt</li> <li>ArtStation</li> <li>Wikimedia photos</li> <li>Wikipedia articles</li> <li>NASA picture of the day</li> <li>Links to a picture</li> <li>YouTube Music</li> <li>SoundCloud</li> <li>Bandcamp</li> <li>Mixcloud</li> <li>Audioboom</li> <li>Apple Podcasts</li> <li>TuneIn</li> <li>iHeart</li> <li>NPR</li> <li>Spreaker</li> <li>Acast</li> <li>Megaphone</li> <li>Simplecast</li> <li>Substack</li> <li>JioSaavn</li> <li>YouTube playlists</li> <li>YouTube channels</li> <li>TikTok profiles</li> <li>SoundCloud sets</li> <li>Bandcamp albums</li> <li>Vimeo channels</li> <li>NPR podcasts</li> <li>Steam trailers</li></ul>
+  </div>
+  <div class="lanes" data-lanes aria-hidden="true"></div>
 </section>
 
 <section class="part wrap" id="part">
   <div class="words">
-    <h2>Only the part you need</h2>
+    <h2 data-rise>Only the part you need</h2>
     <p>Say where to start and where to stop. ClipDock fetches that part and leaves the rest. Drag the two ends and see.</p>
     <p class="sum"><b data-span>1:20 to 2:45</b><span data-saves>38 MB instead of 282 MB</span></p>
   </div>
   <div class="cut" data-cut>
-    <div class="screen" data-screen role="img" aria-label="Frames of the chosen part of the film Big Buck Bunny"><i data-now>1:20</i></div>
+    <div class="screen" data-screen role="img" aria-label="The chosen part of the film Big Buck Bunny"><video data-movie data-src="film/bunny.mp4" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video><i data-now>1:20</i></div>
     <div class="reel" data-reel>
       <div class="frames" data-frames aria-hidden="true"></div>
       <div class="chosen" data-chosen></div>
       <button type="button" class="end" data-end="from" role="slider" aria-label="Start of the part" aria-valuemin="0" aria-valuemax="635"></button>
       <button type="button" class="end" data-end="to" role="slider" aria-label="End of the part" aria-valuemin="0" aria-valuemax="635"></button>
+      <span class="needle" data-needle></span>
     </div>
   </div>
 </section>
 
-<section class="hold" id="hold" data-hold>
-  <div class="fill" data-fill></div>
-  <div class="wrap">
-    <h2>Stops. Goes on.</h2>
-    <p>Pause a download, close ClipDock, switch off your PC. Later it goes on from the same place and not from zero. A few sites don't allow this, and ClipDock tells you which.</p>
-    <div class="big"><span data-percent>43%</span><div><b data-state>Paused</b><small data-amount>120 MB of 280 MB</small></div><button type="button" class="round" data-hold-button aria-label="Go on"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button></div>
+<section class="hold" id="hold" data-state="paused">
+  <div class="pin">
+    <div class="wrap">
+      <h2>Stops. Goes on.</h2>
+      <p data-how>Stop scrolling, and this download pauses. Scroll on, and it goes on from the same place, not from zero. ClipDock does that too, even after you close it or switch off your PC.</p>
+      <div class="big"><span data-percent>43%</span><div><b data-status>Paused</b><small data-amount>120 MB of 280 MB</small></div></div>
+    </div>
+    <div class="rail"><i data-rail></i></div>
+    <div class="wrap"><p class="fine-note">A few sites don't allow this, and ClipDock tells you which.</p></div>
   </div>
 </section>
 
 <section class="also wrap">
-  <h2>And the rest of it</h2>
-  <dl>
-    <div><dt>Music</dt><dd>As MP3, with the cover and the name of the artist.</dd></div>
-    <div><dt>Photos</dt><dd>In the largest size the site has. Keep the original, or save JPG or PNG.</dd></div>
-    <div><dt>Playlists</dt><dd>See the size of every video and tick the ones you want.</dd></div>
-    <div><dt>Subtitles</dt><dd>As SRT or VTT files, also the automatic ones.</dd></div>
-    <div><dt>Many at once</dt><dd>Up to six downloads together, each with its own pause.</dd></div>
-    <div><dt>Your browser</dt><dd>One button sends the page you are looking at to ClipDock.</dd></div>
-    <div><dt>New versions</dt><dd>Sites change all the time. ClipDock can update the part that reads them by itself.</dd></div>
-    <div><dt>Twelve looks</dt><dd>From calm to loud. Try them on the window above.</dd></div>
-  </dl>
+  <h2 data-rise>And the rest of it</h2>
+  <ul class="bits" data-soft>
+    <li><div class="scene" data-scene="music" aria-hidden="true"></div><h3>Music</h3><p>As MP3, with the cover and the name of the artist.</p></li>
+    <li><div class="scene" data-scene="photos" aria-hidden="true"></div><h3>Photos</h3><p>In the largest size the site has. Keep the original, or save JPG or PNG.</p></li>
+    <li><div class="scene" data-scene="playlists" aria-hidden="true"></div><h3>Playlists</h3><p>See the size of every video and tick the ones you want.</p></li>
+    <li><div class="scene" data-scene="subtitles" aria-hidden="true"></div><h3>Subtitles</h3><p>As SRT or VTT files, also the automatic ones.</p></li>
+    <li><div class="scene" data-scene="many" aria-hidden="true"></div><h3>Many at once</h3><p>Up to six downloads together, each with its own pause.</p></li>
+    <li><div class="scene" data-scene="browser" aria-hidden="true"></div><h3>Your browser</h3><p>One button sends the page you are looking at to ClipDock.</p></li>
+    <li><div class="scene" data-scene="engine" aria-hidden="true"></div><h3>New versions</h3><p>Sites change all the time. ClipDock can update the part that reads them by itself.</p></li>
+    <li><div class="scene" data-scene="looks" aria-hidden="true"></div><h3>Twelve looks</h3><p>From calm to loud. Try them on the window above.</p></li>
+  </ul>
 </section>
 
 <section class="film wrap" id="film">
-  <h2>The whole thing in 39 seconds</h2>
-  <div class="cinema"><video data-video preload="none" poster="img/poster.webp" playsinline controls><source src="film/clipdock.mp4" type="video/mp4"></video>
-  <button type="button" class="start" data-start aria-label="Play the film"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button></div>
+  <h2 data-rise>The whole thing in 39 seconds</h2>
+  <div class="cinema">
+    <video data-preview data-src="film/preview.mp4" poster="img/poster.webp" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
+    <video data-video preload="none" playsinline controls><source src="film/clipdock.mp4" type="video/mp4"></video>
+    <button type="button" class="start" data-start aria-label="Play the film"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+  </div>
 </section>
 
 <section class="before wrap" id="before">
-  <h2>Before you install</h2>
-  <div class="facts2">
+  <h2 data-rise>Before you install</h2>
+  <div class="facts2" data-soft>
     <article><h3>Windows will warn you</h3><p>The installer is not signed, because a certificate costs money every year. Press <b>More info</b>, then <b>Run anyway</b>. The whole program is open, so anyone can <a href="https://github.com/Abdalllah10Ahmed/ClipDock">look at the code</a>.</p></article>
     <article><h3>It may need a helper</h3><p>FFmpeg joins picture and sound and makes MP3s. If your PC doesn't have it, ClipDock offers to fetch it on the first start. That's 186 MB, once.</p></article>
     <article><h3>Some things stay closed</h3><p>Netflix, Spotify, Disney+ and others lock their files. Private posts and posts for members only don't open either. Live streams can be saved when they are over.</p></article>
@@ -183,7 +200,7 @@
 </section>
 
 <section class="questions wrap" id="questions">
-  <h2>Questions</h2>
+  <h2 data-rise>Questions</h2>
   <div>
     <details><summary>Is it really free?</summary><p>Yes, all of it. There is no paid version. If you like it, you can <a href="https://paypal.me/AbdallahAhmed011">say thanks with PayPal</a>, but nothing depends on it.</p></details>
     <details><summary>Where do my files go?</summary><p>Into your Downloads folder. You can choose another folder right next to the Download button.</p></details>
@@ -197,16 +214,14 @@
 </main>
 
 <footer>
-  <div class="sky last">
-    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="wrap">
-      <p class="big-line">Free. No ads. No account.</p>
-      <a class="get" href="https://github.com/Abdalllah10Ahmed/ClipDock/releases/latest/download/ClipDock-Setup.exe" data-get><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>Download for Windows</span></a>
-    </div>
+  <div class="last">
+    <p class="big-line" data-rise>Free. No ads.<br>No account.</p>
+    <a class="get" href="https://github.com/Abdalllah10Ahmed/ClipDock/releases/latest/download/ClipDock-Setup.exe" data-get><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>Download for Windows</span></a>
+    <p class="facts" data-facts>Version <span data-version>0.6.0</span>, <span data-size-now>43 MB</span>, for Windows 10 and 11</p>
   </div>
-  <div class="foot wrap">
-    <p><a href="https://github.com/Abdalllah10Ahmed/ClipDock">Code on GitHub</a><a href="https://github.com/Abdalllah10Ahmed/ClipDock/releases">What is new</a><a href="https://github.com/Abdalllah10Ahmed/ClipDock/issues/new/choose">Report a problem</a><a href="mailto:abdallah10ahmed10@gmail.com">Write to me</a><a href="https://paypal.me/AbdallahAhmed011">Say thanks</a></p>
-    <p class="fine">Made by Abdallah Ahmed in Egypt. Films on this page: (CC) Blender Foundation | studio.blender.org. Photos from space: NASA. This page has no cookies and no trackers. ClipDock is not connected with the sites named here, or with other apps of the same name.</p>
+  <div class="foot">
+    <p class="wrap"><a href="https://github.com/Abdalllah10Ahmed/ClipDock">Code on GitHub</a><a href="https://github.com/Abdalllah10Ahmed/ClipDock/releases">What is new</a><a href="https://github.com/Abdalllah10Ahmed/ClipDock/issues/new/choose">Report a problem</a><a href="mailto:abdallah10ahmed10@gmail.com">Write to me</a><a href="https://paypal.me/AbdallahAhmed011">Say thanks</a></p>
+    <p class="fine wrap">Made by Abdallah Ahmed in Egypt. Films on this page: (CC) Blender Foundation | studio.blender.org. Photos from space: NASA. This page has no cookies and no trackers. ClipDock is not connected with the sites named here, or with other apps of the same name.</p>
   </div>
 </footer>
 

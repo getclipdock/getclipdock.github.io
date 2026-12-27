@@ -65,7 +65,7 @@ atNight.addEventListener("change", () => worn === "system" && wear("system"));
 /* ------------------------------------------------------------- what can be tried */
 
 const QUALITIES = [["2160p 60fps", 712], ["1440p 60fps", 336], ["1080p 60fps", 282], ["720p 60fps", 160], ["480p 30fps", 42]];
-export const FILM = { title: "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film", picture: "img/bunny.webp", time: "10:35", length: 635, size: 282 };
+const FILM = { title: "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film", picture: "img/bunny.webp", time: "10:35", length: 635, size: 282 };
 const SONG = { title: "I Move On (Sintel's Song)", picture: "img/sintel.webp", time: "2:49", sizes: [[320, 6.8], [256, 5.4], [192, 4.1], [128, 2.7]] };
 const PHOTOS = [3.6, 3.1, 3.9, 2.7, 2.9];
 const LIST = [
@@ -172,6 +172,8 @@ function showList() {
 
 /* --------------------------------------------------------------- the downloads */
 
+let hasty = false;  // the tour has no time to lose
+
 function countRunning() {
   $("[data-running]").textContent = $$(".row.busy", rows).length || "";
 }
@@ -189,7 +191,7 @@ function addJob({ title, picture, time, about: line, size }) {
   const bar = $(".track i", row);
   const hold = $("[data-hold-row]", row);
   // The time runs faster here than in real life, so the speed that is shown stays a believable one.
-  const seconds = between(2.3, size / 95, 3.3);
+  const seconds = hasty ? 1.3 : between(2.3, size / 95, 3.3);
   const usual = Math.min(size / seconds, 47);
   const TICK = 0.125;
   let done = 0;
@@ -304,28 +306,33 @@ async function start(name, { byItself = false, look = "" } = {}) {
     field.textContent = play.link;
     setMode(play);
     card.classList.remove("fresh");
-    if (calm) play.show();
+    if (calm || byItself) play.show();
     else card.innerHTML = '<div class="reading"><i></i><span><i></i><i></i></span></div>';
   });
   if (calm) return;
-  await wait(520);
-  if (mine !== turn) return;
-  play.show();
-  card.classList.add("fresh");
-  if (!byItself) return;
-  await wait(950);
+  if (!byItself) {
+    await wait(520);
+    if (mine !== turn) return;
+    play.show();
+    card.classList.add("fresh");
+    return;
+  }
+  await wait(850);
   if (mine !== turn || !guided) return;
   const button = $(".go", card);
   button.classList.add("pressed");
-  await wait(150);
+  await wait(140);
   button.classList.remove("pressed");
+  hasty = true;
   button.click();
+  hasty = false;
 }
 
 /* -------------------------------------------------------------------- the tour */
 
-const TOUR = [["video", "dark"], ["song", "dusk"], ["photos", "aurora"], ["playlist", "glass"], ["part", "midnight"]];
-const STAY = 5.4;
+const KINDS = ["video", "song", "photos", "playlist", "part"];
+const COATS = ["dark", "dusk", "aurora", "glass", "midnight"];
+const STAY = 2.5;
 let guided = !calm;
 
 function stay(button) {
@@ -345,7 +352,9 @@ function stay(button) {
 
 async function giveTour() {
   for (let stop = 0; guided; stop += 1) {
-    const [name, look] = TOUR[stop % TOUR.length];
+    const name = KINDS[stop % KINDS.length];
+    // The colours come along with every second word only, or the whole page would flicker.
+    const look = stop % 2 ? "" : COATS[(stop / 2) % COATS.length];
     start(name, { byItself: true, look: byHand ? "" : look });
     await stay($(`[data-play=${name}]`));
   }

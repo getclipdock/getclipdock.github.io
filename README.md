@@ -9,10 +9,10 @@ The page at <https://getclipdock.github.io/>, for the Windows app [ClipDock](htt
 | `sky.js` | the moving light behind everything, drawn on the graphics card, and its colours for each look |
 | `window.js`, `window.css` | the working model of the ClipDock window, and the tour it gives by itself |
 | `looks.css` | the twelve looks of the app, with the same colours as [`themes.py`](https://github.com/Abdalllah10Ahmed/ClipDock/blob/main/youtube_downloader/gui/themes.py) |
-| `app.js` | the rest: the site search, the trim, the short story about the pause, the small scenes, the film |
+| `app.js` | the rest: the site search, the trim and the pause that take turns, the small scenes, the film |
 | `tools.js` | small things the others share |
 | `img`, `font` | pictures and the typeface |
-| `film` | the 39-second film, a short preview of it, and Big Buck Bunny for the trim. A browser only loads the seconds it shows |
+| `film` | the 39-second film, a short preview of it, and a minute of Big Buck Bunny in 720p for the trim. A browser only loads the seconds it shows |
 
 There is one background for the whole page. `MOODS` in `app.js` says how bright it is behind each part: strong at the start and at the end, dark where people read.
 

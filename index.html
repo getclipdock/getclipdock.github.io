@@ -22,14 +22,14 @@
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="preload" href="font/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Browsers keep files for ten minutes. When one of these changes, raise the number everywhere in this block. -->
-<link rel="stylesheet" href="style.css?v=5">
-<link rel="stylesheet" href="window.css?v=5">
-<link rel="stylesheet" href="looks.css?v=5">
-<script type="importmap">{ "imports": { "./tools.js": "./tools.js?v=5", "./sky.js": "./sky.js?v=5", "./window.js": "./window.js?v=5" } }</script>
-<link rel="modulepreload" href="tools.js?v=5">
-<link rel="modulepreload" href="sky.js?v=5">
-<link rel="modulepreload" href="window.js?v=5">
-<script type="module" src="app.js?v=5"></script>
+<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="window.css?v=6">
+<link rel="stylesheet" href="looks.css?v=6">
+<script type="importmap">{ "imports": { "./tools.js": "./tools.js?v=6", "./sky.js": "./sky.js?v=6", "./window.js": "./window.js?v=6" } }</script>
+<link rel="modulepreload" href="tools.js?v=6">
+<link rel="modulepreload" href="sky.js?v=6">
+<link rel="modulepreload" href="window.js?v=6">
+<script type="module" src="app.js?v=6"></script>
 <script>document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">
 {
@@ -137,33 +137,34 @@
   <div class="lanes" data-lanes aria-hidden="true"></div>
 </section>
 
-<section class="pair wrap">
-  <div class="half" id="part">
-    <h2 data-rise>Only the part you need</h2>
-    <p>Say where to start and where to stop. ClipDock fetches that part and leaves the rest. Drag the two ends and see.</p>
-    <div class="cut" data-cut>
-      <div class="screen" data-screen role="img" aria-label="The chosen part of the film Big Buck Bunny"><video data-movie data-src="film/bunny.mp4" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video><i data-now>1:20</i><small>Big Buck Bunny, (CC) Blender Foundation</small></div>
-      <div class="reel" data-reel>
-        <div class="frames" data-frames aria-hidden="true"></div>
-        <div class="chosen" data-chosen></div>
-        <button type="button" class="end" data-end="from" role="slider" aria-label="Start of the part" aria-valuemin="0" aria-valuemax="635"></button>
-        <button type="button" class="end" data-end="to" role="slider" aria-label="End of the part" aria-valuemin="0" aria-valuemax="635"></button>
-        <span class="needle" data-needle></span>
-      </div>
+<section class="pair wrap" id="pair" data-shows="part" data-state="running">
+  <div class="booth">
+    <div class="screen">
+      <video data-movie data-src="film/meadow.mp4" poster="img/meadow.webp" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>
+      <div class="lit" aria-hidden="true"><span data-percent>43%</span></div>
     </div>
-    <p class="sum"><b data-span>1:20 to 2:45</b><span data-saves>38 MB instead of 282 MB</span></p>
+    <div class="bars">
+      <div class="bar trim" data-bar>
+        <i data-chosen></i>
+        <button type="button" class="end" data-end="from" role="slider" aria-label="Start of the part" aria-valuemin="0" aria-valuemax="60"></button>
+        <button type="button" class="end" data-end="to" role="slider" aria-label="End of the part" aria-valuemin="0" aria-valuemax="60"></button>
+      </div>
+      <div class="bar pour" aria-hidden="true"><i data-rail></i></div>
+    </div>
+    <div class="sums">
+      <p class="trim"><b data-span>0:23 to 0:38</b><span data-saves>6.7 MB instead of 26.6 MB</span></p>
+      <p class="pour"><b data-story>The PC is off, 43% is kept</b></p>
+    </div>
   </div>
-  <div class="half" id="hold" data-state="paused">
-    <h2 data-rise>Stops. Goes on.</h2>
-    <p>Pause it, close ClipDock, switch off your PC. It goes on from the same place. If a site doesn't allow that, ClipDock says so.</p>
-    <div class="cut">
-      <div class="screen monitor" role="img" aria-label="A download that stops at 43 percent, stays there while the PC is off, and then goes on from there">
-        <div class="lit"><span data-percent>43%</span><small data-amount>120 MB of 280 MB</small></div>
-        <svg class="i power" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
-      </div>
-      <div class="gauge"><i data-rail></i></div>
+  <div class="tales">
+    <div class="tale on" id="part" data-tale="part">
+      <h2><button type="button" aria-pressed="true">Only the part you need</button></h2>
+      <p>Drag the two ends. ClipDock fetches that part and leaves the rest.</p>
     </div>
-    <p class="sum"><b data-story>Paused at 43%</b></p>
+    <div class="tale" id="hold" data-tale="hold">
+      <h2><button type="button" aria-pressed="false">Stops. Goes on.</button></h2>
+      <p>Switch off your PC during a download. Later it goes on from the same place, if the site allows it.</p>
+    </div>
   </div>
 </section>
 

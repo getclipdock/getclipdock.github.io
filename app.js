@@ -2,7 +2,7 @@
 
 import { $, $$, between, calm, clock, eachFrame, everyWhileSeen, icon, megabytes, mix, narrow, smooth, thrifty, wait, whenSeen, whileSeen } from "./tools.js";
 import { sky } from "./sky.js";
-import { FILM } from "./window.js";
+import "./window.js";
 
 /* ---------------------------------------------------------------- the download */
 
@@ -63,7 +63,7 @@ const MOODS = [
   [".stage", { glow: 1, warm: 0.95, calm: 0 }],
   [".play", { glow: 0.9, warm: 0.7, calm: 0.35 }],
   ["#sites", { glow: 0.8, warm: 0.55, calm: 0.6 }],
-  [".pair", { glow: 0.78, warm: 0.5, calm: 0.68 }],
+  ["#pair", { glow: 0.78, warm: 0.5, calm: 0.68 }],
   ["#more", { glow: 0.8, warm: 0.55, calm: 0.62 }],
   [".watch", { glow: 0.72, warm: 0.5, calm: 0.72 }],
   ["#questions", { glow: 0.76, warm: 0.55, calm: 0.7 }],
@@ -107,42 +107,6 @@ new ResizeObserver(() => {
 addEventListener("scroll", follow, { passive: true });
 placeMoods();
 follow();
-
-/* -------------------------------------------------------------- stops, goes on */
-
-// A short story that plays by itself: seconds, from, to, what the PC does, and the words for it.
-const SIZE = 280;
-const STORY = [
-  [3.2, 0, 0.43, "running", "Downloading"],
-  [1.5, 0.43, 0.43, "paused", "Paused at 43%"],
-  [2.3, 0.43, 0.43, "off", "The PC is switched off"],
-  [1.6, 0.43, 0.43, "paused", "On again, still at 43%"],
-  [3.8, 0.43, 1, "running", "Goes on from 43%"],
-  [2.6, 1, 1, "done", "Saved"],
-];
-const keep = $("#hold");
-const keepWords = { percent: $("[data-percent]"), story: $("[data-story]"), amount: $("[data-amount]"), rail: $("[data-rail]") };
-let chapter = 0;
-let into = 0;
-
-function tellStory(passed) {
-  into += passed;
-  if (into >= STORY[chapter][0]) {
-    into = 0;
-    chapter = (chapter + 1) % STORY.length;
-  }
-  const [long, from, to, state, words] = STORY[chapter];
-  const share = mix(from, to, into / long);
-  keepWords.percent.textContent = `${Math.floor(share * 100 + 0.001)}%`;
-  keepWords.rail.style.transform = `translateX(${(share - 1) * 100}%)`;
-  keepWords.amount.textContent = state === "done" ? `${SIZE} MB` : `${Math.round(share * SIZE)} MB of ${SIZE} MB`;
-  if (keepWords.story.textContent === words && keep.dataset.state === state) return;
-  keep.dataset.state = state;
-  keepWords.story.textContent = words;
-}
-
-if (calm) keepWords.rail.style.transform = "translateX(-57%)";
-else everyWhileSeen(keep, 100, tellStory);
 
 /* ------------------------------------------------------- does it work with ...? */
 
@@ -297,92 +261,136 @@ if (!calm) {
   }, 2400);
 }
 
-/* ------------------------------------------------------- only the part you need */
+/* ----------------------------- a part of it, or stops and goes on: one at a time */
 
-const FRAMES = 64;
-const SIDE = 8;
-const cut = $("[data-cut]");
-const reel = $("[data-reel]");
-const screen = $("[data-screen]");
+const CLIP = { length: 60, size: 26.6 };
+// A short story about the pause: seconds, from, to, what the PC does, and the words for it.
+const STORY = [
+  [2.4, 0, 0.43, "running", "Downloading"],
+  [2.6, 0.43, 0.43, "off", "The PC is off, 43% is kept"],
+  [2.8, 0.43, 1, "running", "Goes on from 43%"],
+  [1.8, 1, 1, "done", "Saved"],
+];
+const TURN = 9;
+const pair = $("#pair");
 const movie = $("[data-movie]");
+const bar = $("[data-bar]");
 const chosen = $("[data-chosen]");
-const needle = $("[data-needle]");
-const now = $("[data-now]");
-const ends = Object.fromEntries($$("[data-end]").map((end) => [end.dataset.end, end]));
-const part = { from: 80, to: 165 };
-let reelWide = reel.clientWidth;
-let playing = part.from;
+const rail = $("[data-rail]");
+const ends = Object.fromEntries($$("[data-end]", pair).map((end) => [end.dataset.end, end]));
+const tales = $$("[data-tale]", pair);
+const canHover = matchMedia("(hover: hover)");
+const part = { from: 23, to: 38 };
+let shows = "part";
+let spent = 0;
+let chapter = 0;
+let into = 0;
 let held = false;
-let touched = false;
-let allowed = true;
+let used = false;
+let quietUntil = 0;
+let inSight = false;
+let goal = null;
 
-function frameAt(seconds) {
-  const number = between(0, Math.round(seconds / FILM.length * (FRAMES - 1)), FRAMES - 1);
-  return `${(number % SIDE) / (SIDE - 1) * 100}% ${Math.floor(number / SIDE) / (SIDE - 1) * 100}%`;
-}
-
-function showMoment(seconds) {
-  const [picture, words] = [frameAt(seconds), clock(seconds)];
-  if (screen.style.backgroundPosition !== picture) screen.style.backgroundPosition = picture;
-  if (now.textContent !== words) now.textContent = words;
-  needle.style.transform = `translateX(${seconds / FILM.length * reelWide}px)`;
-}
-
-const pieces = Array.from({ length: 14 }, (_, number) => `<i style="background-position:${frameAt((number + 0.5) / 14 * FILM.length)}"></i>`).join("");
-$("[data-frames]").innerHTML = pieces;
-chosen.innerHTML = `<div class="frames">${pieces}</div>`;
-
-function drawPart() {
-  const left = part.from / FILM.length;
-  const wide = (part.to - part.from) / FILM.length;
-  chosen.style.left = `${left * 100}%`;
-  chosen.style.width = `${wide * 100}%`;
-  Object.assign(chosen.firstElementChild.style, { width: `${100 / wide}%`, left: `${-left / wide * 100}%` });
+function drawPart(shown = part) {
+  const [from, to] = [shown.from, shown.to].map((seconds) => seconds / CLIP.length * 100);
+  Object.assign(chosen.style, { left: `${from}%`, right: `${100 - to}%` });
   for (const [name, end] of Object.entries(ends)) {
-    end.style.left = `${part[name] / FILM.length * 100}%`;
-    end.setAttribute("aria-valuenow", String(Math.round(part[name])));
-    end.setAttribute("aria-valuetext", clock(part[name]));
+    end.style.left = `${shown[name] / CLIP.length * 100}%`;
+    end.setAttribute("aria-valuenow", String(Math.round(shown[name])));
+    end.setAttribute("aria-valuetext", clock(shown[name]));
   }
-  $("[data-span]").textContent = `${clock(part.from)} to ${clock(part.to)}`;
-  $("[data-saves]").textContent = `${megabytes(FILM.size * wide)} instead of ${FILM.size} MB`;
+  $("[data-span]").textContent = `${clock(shown.from)} to ${clock(shown.to)}`;
+  $("[data-saves]").textContent = `${megabytes((shown.to - shown.from) / CLIP.length * CLIP.size)} instead of ${CLIP.size} MB`;
+}
+
+// One jump at a time, and then the newest one, so that the picture keeps up with the hand.
+function jump(seconds) {
+  if (movie.readyState < 1) return;
+  if (movie.seeking) goal = seconds;
+  else movie.currentTime = seconds;
+}
+
+movie.addEventListener("seeked", () => {
+  if (goal === null) return;
+  movie.currentTime = goal;
+  goal = null;
+});
+
+function load() {
+  if (!movie.src) movie.src = movie.dataset.src;
+}
+
+function roll() {
+  if (!calm && inSight && shows === "part" && !held && movie.readyState > 0) movie.play().catch(() => {});
+  else movie.pause();
+}
+
+movie.addEventListener("loadedmetadata", () => {
+  jump(part.from);
+  roll();
+});
+
+function tellStory(passed) {
+  into += passed;
+  let over = false;
+  if (into >= STORY[chapter][0]) {
+    into = 0;
+    chapter = (chapter + 1) % STORY.length;
+    over = chapter === 0;
+  }
+  const [long, from, to, state, words] = STORY[chapter];
+  const share = mix(from, to, into / long);
+  $("[data-percent]").textContent = `${Math.floor(share * 100 + 0.001)}%`;
+  rail.style.transform = `translateX(${(share - 1) * 100}%)`;
+  if ($("[data-story]").textContent !== words) $("[data-story]").textContent = words;
+  if (pair.dataset.state !== state) pair.dataset.state = state;
+  return over;
+}
+
+function turnTo(name) {
+  if (shows === name) return;
+  shows = name;
+  spent = into = chapter = 0;
+  pair.dataset.shows = name;
+  for (const tale of tales) {
+    tale.classList.toggle("on", tale.dataset.tale === name);
+    $("button", tale).setAttribute("aria-pressed", String(tale.dataset.tale === name));
+  }
+  if (name === "part") jump(part.from);
+  else {
+    if (calm) chapter = 1;
+    tellStory(0);
+  }
+  roll();
+}
+
+for (const tale of tales) {
+  tale.addEventListener("click", () => {
+    quietUntil = performance.now() + 15000;
+    turnTo(tale.dataset.tale);
+  });
+  tale.addEventListener("pointerenter", ({ pointerType }) => pointerType === "mouse" && turnTo(tale.dataset.tale));
 }
 
 function setEnd(name, seconds) {
-  if (name === "from") part.from = between(0, seconds, part.to - 5);
-  else part.to = between(part.from + 5, seconds, FILM.length);
+  if (name === "from") part.from = between(0, seconds, part.to - 3);
+  else part.to = between(part.from + 3, seconds, CLIP.length);
   drawPart();
-  showMoment(part[name]);
+  jump(part[name]);
 }
 
 function grab() {
-  held = touched = true;
-  cut.classList.add("held");
-  // While somebody drags, the small pictures are quicker than any film.
-  screen.classList.remove("rolling");
-  movie.pause();
+  held = used = true;
+  load();
+  roll();
 }
 
 function letGo() {
   held = false;
-  cut.classList.remove("held");
-  playing = part.from;
+  quietUntil = performance.now() + 15000;
+  jump(part.from);
   roll();
 }
-
-function roll() {
-  if (calm || !movie.src || movie.readyState < 1) return;
-  movie.currentTime = part.from;
-  movie.play().catch(({ name }) => {
-    // Some phones play nothing by themselves while they save power.
-    if (name !== "NotAllowedError") return;
-    allowed = false;
-    screen.classList.remove("rolling");
-  });
-}
-
-// Some hosts cannot jump inside a film. Then the small pictures stay.
-movie.addEventListener("seeked", () => { if (!held && allowed && Math.abs(movie.currentTime - part.from) < 3) screen.classList.add("rolling"); });
-movie.addEventListener("loadedmetadata", () => touched || introDone ? roll() : null);
 
 for (const [name, end] of Object.entries(ends)) {
   end.addEventListener("pointerdown", (event) => {
@@ -391,12 +399,12 @@ for (const [name, end] of Object.entries(ends)) {
   });
   end.addEventListener("pointermove", (event) => {
     if (!end.hasPointerCapture(event.pointerId)) return;
-    const area = reel.getBoundingClientRect();
-    setEnd(name, (event.clientX - area.left) / area.width * FILM.length);
+    const area = bar.getBoundingClientRect();
+    setEnd(name, (event.clientX - area.left) / area.width * CLIP.length);
   });
   end.addEventListener("lostpointercapture", letGo);
   end.addEventListener("keydown", (event) => {
-    const by = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -30, PageUp: 30 }[event.key];
+    const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -5, PageUp: 5 }[event.key];
     if (!by) return;
     event.preventDefault();
     grab();
@@ -405,83 +413,33 @@ for (const [name, end] of Object.entries(ends)) {
   end.addEventListener("keyup", () => held && letGo());
 }
 
-let grip = null;
-chosen.addEventListener("pointerdown", (event) => {
-  grab();
-  grip = { x: event.clientX, from: part.from, long: part.to - part.from };
-  chosen.setPointerCapture(event.pointerId);
-});
-chosen.addEventListener("pointermove", (event) => {
-  if (!grip) return;
-  const moved = (event.clientX - grip.x) / reel.getBoundingClientRect().width * FILM.length;
-  part.from = between(0, grip.from + moved, FILM.length - grip.long);
-  part.to = part.from + grip.long;
-  drawPart();
-  showMoment(part.from);
-});
-chosen.addEventListener("lostpointercapture", () => {
-  grip = null;
-  letGo();
-});
-
-let introDone = calm;
 drawPart();
-showMoment(part.from);
-new ResizeObserver(() => {
-  reelWide = reel.clientWidth;
-  showMoment(held ? part.from : playing);
-}).observe(reel);
-// All frames of the film are one picture of 800 KB, so it waits until it is nearly in view.
-new IntersectionObserver((entries, watcher) => {
-  if (!entries.some((entry) => entry.isIntersecting)) return;
-  watcher.disconnect();
-  cut.classList.add("ready");
-  if (!calm && !thrifty) movie.src = movie.dataset.src;
-}, { rootMargin: "900px" }).observe(cut);
-
+whileSeen(pair, (near) => near && !thrifty && load(), "900px");
+whileSeen(pair, (visible) => {
+  inSight = visible;
+  roll();
+});
 if (!calm) {
-  // The whole film first, and then the two ends come in by themselves.
-  whenSeen(cut, 0.55, () => {
-    if (touched) return;
-    let spent = 0;
+  // The whole minute first, and then the two ends come in by themselves.
+  whenSeen(pair, 0.4, () => {
+    let time = 0;
     const stop = eachFrame((passed) => {
-      spent += passed;
-      const share = 1 - (1 - between(0, (spent - 0.35) / 1.7, 1)) ** 4;
-      if (touched || share >= 1) {
-        stop();
-        introDone = true;
-        if (touched) return;
-        Object.assign(part, { from: 80, to: 165 });
-        drawPart();
-        roll();
-        return;
-      }
-      part.from = mix(0, 80, share);
-      part.to = mix(FILM.length, 165, share);
-      drawPart();
-      showMoment(part.from);
+      time += passed;
+      const share = 1 - (1 - between(0, (time - 0.2) / 1.1, 1)) ** 4;
+      if (used || share >= 1) stop();
+      drawPart(used || share >= 1 ? part : { from: mix(0, part.from, share), to: mix(CLIP.length, part.to, share) });
     });
   });
-  let waited = 0;
-  whileSeen(cut, (visible) => {
-    if (!visible) movie.pause();
-    else if (introDone && !held) roll();
-  });
-  everyWhileSeen(cut, 200, (passed) => {
-    if (held || !introDone) return;
-    if (screen.classList.contains("rolling")) {
-      const moment = movie.currentTime;
-      if (moment >= part.to || moment < part.from - 1) movie.currentTime = part.from;
-      else showMoment(moment);
+  everyWhileSeen(pair, 100, (passed) => {
+    // They take turns, but not while somebody is looking at one of them.
+    const busy = held || performance.now() < quietUntil || (canHover.matches && pair.matches(":hover"));
+    if (shows === "hold") {
+      if (tellStory(passed) && !busy) turnTo("part");
       return;
     }
-    // Without the film, for example on a slow connection, the small pictures go on.
-    waited += passed;
-    if (waited < 0.42) return;
-    waited = 0;
-    playing += FILM.length / FRAMES;
-    if (playing >= part.to) playing = part.from;
-    showMoment(playing);
+    if (!held && movie.readyState > 0 && !movie.seeking && (movie.currentTime >= part.to || movie.currentTime < part.from - 0.5)) jump(part.from);
+    if (!busy) spent += passed;
+    if (spent >= TURN) turnTo("hold");
   });
 }
 

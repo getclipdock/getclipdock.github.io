@@ -28,7 +28,16 @@ export function whileSeen(element, tell, margin = "0px") {
   new IntersectionObserver((entries) => tell(entries.at(-1).isIntersecting), { rootMargin: margin }).observe(element);
 }
 
-/* One clock for everything that moves. */
+/* Something to do every so often, but only while people can see it. */
+export function everyWhileSeen(element, ms, act, margin) {
+  let timer = 0;
+  whileSeen(element, (visible) => {
+    clearInterval(timer);
+    if (visible) timer = setInterval(() => document.hidden || act(ms / 1000), ms);
+  }, margin);
+}
+
+/* One clock for the few things that need every picture. The rest is left to the graphics card. */
 const acts = new Set();
 let last = 0;
 

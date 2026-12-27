@@ -1,6 +1,6 @@
 /* The page around the window. */
 
-import { $, $$, between, calm, clock, eachFrame, icon, megabytes, mix, narrow, smooth, thrifty, wait, whenSeen, whileSeen } from "./tools.js";
+import { $, $$, between, calm, clock, eachFrame, everyWhileSeen, icon, megabytes, mix, narrow, smooth, thrifty, wait, whenSeen, whileSeen } from "./tools.js";
 import { sky } from "./sky.js";
 import { FILM } from "./window.js";
 
@@ -61,21 +61,20 @@ for (const part of ["#top", ".stage", ".last"]) buttonsWatcher.observe($(part));
 const MOODS = [
   ["#top", { glow: 1, warm: 1, calm: 0 }],
   [".stage", { glow: 1, warm: 0.95, calm: 0 }],
-  [".play", { glow: 0.86, warm: 0.6, calm: 0.45 }],
-  ["#sites", { glow: 0.72, warm: 0.42, calm: 0.72 }],
-  ["#part", { glow: 0.66, warm: 0.34, calm: 0.9 }],
-  ["#hold", { glow: 0.5, warm: 0.1, calm: 0.85 }],
-  [".also", { glow: 0.62, warm: 0.4, calm: 0.9 }],
-  ["#film", { glow: 0.85, warm: 0.8, calm: 0.45 }],
-  ["#before", { glow: 0.52, warm: 0.3, calm: 1 }],
-  ["#questions", { glow: 0.52, warm: 0.3, calm: 1 }],
-  [".last", { glow: 1, warm: 1, calm: 0 }],
+  [".play", { glow: 0.9, warm: 0.7, calm: 0.35 }],
+  ["#sites", { glow: 0.8, warm: 0.55, calm: 0.6 }],
+  [".pair", { glow: 0.78, warm: 0.5, calm: 0.68 }],
+  ["#more", { glow: 0.8, warm: 0.55, calm: 0.62 }],
+  [".watch", { glow: 0.72, warm: 0.5, calm: 0.72 }],
+  ["#questions", { glow: 0.76, warm: 0.55, calm: 0.7 }],
+  [".last", { glow: 1, warm: 0.95, calm: 0.1 }],
 ].map(([selector, mood]) => ({ element: $(selector), mood }));
 
 function placeMoods() {
+  const end = Math.max(1, document.documentElement.scrollHeight - innerHeight);
   for (const stop of MOODS) {
     const box = stop.element.getBoundingClientRect();
-    stop.at = box.top + scrollY + box.height / 2 - innerHeight / 2;
+    stop.at = Math.min(end, box.top + scrollY + box.height / 2 - innerHeight / 2);
   }
   MOODS[0].at = 0;
 }
@@ -89,79 +88,61 @@ function lightFor(place) {
   return Object.fromEntries(Object.keys(from.mood).map((name) => [name, mix(from.mood[name], to.mood[name], share)]));
 }
 
-placeMoods();
-new ResizeObserver(placeMoods).observe(document.body);
-
-/* ----------------------------------------------- what happens while you scroll */
-
 const frame = $("[data-win]");
-const hold = $("#hold");
-const holdWords = { percent: $("[data-percent]"), state: $("[data-status]"), amount: $("[data-amount]"), rail: $("[data-rail]") };
-const SIZE = 280;
-let furthest = 0;
-let shown = 0;
-let movedAt = -1e4;
-let oldState = "";
 
-function leanWindow() {
-  // It lies back a little at first, and stands up when you come closer.
+function follow() {
+  // The sky is far away, so it moves less than the page.
+  sky.want({ ...lightFor(scrollY), drift: calm ? 0 : scrollY / innerHeight * 0.13 });
+  if (calm) return;
+  // The window lies back a little at first, and stands up when you come closer.
   const away = between(0, (frame.getBoundingClientRect().top - innerHeight * 0.16) / (innerHeight * 0.5), 1);
   frame.style.setProperty("--lean", away.toFixed(4));
   frame.classList.toggle("flat", away === 0);
 }
 
-function followHold(now) {
-  const box = hold.getBoundingClientRect();
-  // It is complete a little before the page goes on, so that everybody sees it finish.
-  const share = between(0, -box.top / ((box.height - innerHeight) * 0.9), 1);
-  if (box.top > innerHeight * 0.6) furthest = 0;
-  // A download never runs backwards, so scrolling up does not take anything away.
-  if (share > furthest) {
-    furthest = share;
-    movedAt = now;
-  }
-  const coming = between(0, 1 - box.top / (innerHeight * 0.75), 1);
-  const going = between(0, box.bottom / innerHeight, 1);
-  sky.want({ filled: Math.min(coming, going) });
-}
-
-function drawHold(passed, now) {
-  shown = furthest < shown - 0.2 ? furthest : mix(shown, furthest, 1 - Math.exp(-passed * 9));
-  if (furthest - shown < 0.002) shown = furthest;
-  const state = furthest === 1 && shown > 0.99 ? "done" : now - movedAt < 320 || furthest - shown > 0.004 ? "running" : "paused";
-  holdWords.percent.textContent = `${state === "done" ? 100 : Math.floor(shown * 100 + 0.001)}%`;
-  holdWords.amount.textContent = state === "done" ? `${SIZE} MB` : `${Math.round(shown * SIZE)} MB of ${SIZE} MB`;
-  holdWords.rail.style.transform = `scaleX(${shown})`;
-  sky.want({ fill: shown, awake: state === "paused" ? 0 : 1 });
-  if (state === oldState) return;
-  oldState = state;
-  hold.dataset.state = state;
-  holdWords.state.textContent = { running: "Downloading", paused: "Paused", done: "Saved" }[state];
-}
-
-function follow() {
-  sky.want(lightFor(scrollY));
-  if (!calm) {
-    leanWindow();
-    followHold(performance.now());
-  }
-}
-
+new ResizeObserver(() => {
+  placeMoods();
+  follow();
+}).observe(document.body);
 addEventListener("scroll", follow, { passive: true });
-addEventListener("resize", follow);
+placeMoods();
 follow();
-if (calm) {
-  hold.dataset.state = "paused";
-  holdWords.rail.style.transform = "scaleX(.43)";
-  $("[data-how]").textContent = "Pause a download, close ClipDock, switch off your PC. Later it goes on from the same place, not from zero.";
-} else {
-  let stop = null;
-  whileSeen(hold, (visible) => {
-    stop?.();
-    stop = visible ? eachFrame(drawHold) : null;
-    if (!visible) sky.want({ filled: 0 });
-  });
+
+/* -------------------------------------------------------------- stops, goes on */
+
+// A short story that plays by itself: seconds, from, to, what the PC does, and the words for it.
+const SIZE = 280;
+const STORY = [
+  [3.2, 0, 0.43, "running", "Downloading"],
+  [1.5, 0.43, 0.43, "paused", "Paused at 43%"],
+  [2.3, 0.43, 0.43, "off", "The PC is switched off"],
+  [1.6, 0.43, 0.43, "paused", "On again, still at 43%"],
+  [3.8, 0.43, 1, "running", "Goes on from 43%"],
+  [2.6, 1, 1, "done", "Saved"],
+];
+const keep = $("#hold");
+const keepWords = { percent: $("[data-percent]"), story: $("[data-story]"), amount: $("[data-amount]"), rail: $("[data-rail]") };
+let chapter = 0;
+let into = 0;
+
+function tellStory(passed) {
+  into += passed;
+  if (into >= STORY[chapter][0]) {
+    into = 0;
+    chapter = (chapter + 1) % STORY.length;
+  }
+  const [long, from, to, state, words] = STORY[chapter];
+  const share = mix(from, to, into / long);
+  keepWords.percent.textContent = `${Math.floor(share * 100 + 0.001)}%`;
+  keepWords.rail.style.transform = `translateX(${(share - 1) * 100}%)`;
+  keepWords.amount.textContent = state === "done" ? `${SIZE} MB` : `${Math.round(share * SIZE)} MB of ${SIZE} MB`;
+  if (keepWords.story.textContent === words && keep.dataset.state === state) return;
+  keep.dataset.state = state;
+  keepWords.story.textContent = words;
 }
+
+if (calm) keepWords.rail.style.transform = "translateX(-57%)";
+else everyWhileSeen(keep, 100, tellStory);
 
 /* ------------------------------------------------------- does it work with ...? */
 
@@ -205,13 +186,13 @@ function look() {
   for (const lane of lanes) {
     // Every row with a match glides until the match is in the middle.
     const found = lane.items.find((item) => item.classList.contains("hit"));
-    lane.aim = found ? found.offsetLeft + found.offsetWidth / 2 - innerWidth / 2 - lane.width / 2 : null;
-    lane.element.classList.toggle("found", Boolean(found));
+    if (found) glide(lane, found.offsetLeft + found.offsetWidth / 2);
+    else if (lane.aim !== null) drift(lane, placeOf(lane));
   }
   const locked = key.length > 2 && LOCKED.find((name) => plain(name).startsWith(key));
   const trouble = key.length > 2 && Object.keys(TROUBLE).find((name) => plain(name).startsWith(key));
   if (!key) answer.textContent = usual;
-  else if (hits.length && !(trouble && plain(trouble) === key)) tell("Yes.", `${together(hits.slice(0, 5).map(({ name }) => name))} ${hits.length === 1 ? "was" : "were"} tried and worked.`);
+  else if (hits.length && !(trouble && plain(trouble) === key)) tell("Yes.", `It worked with ${together(hits.slice(0, 5).map(({ name }) => name))}.`);
   else if (locked) tell("No.", `${locked} locks its files, and ClipDock doesn't break locks.`);
   else if (trouble) tell("Not right now.", `${trouble}: ${TROUBLE[trouble]}.${hits.length ? ` ${together(hits.map(({ name }) => name))} works.` : ""}`);
   else if (key.length > 2) tell("Maybe.", "It isn't on this list, but ClipDock knows more than a thousand sites. Paste a link and see.");
@@ -220,8 +201,43 @@ function look() {
 
 ask.addEventListener("input", look);
 
+/* Three copies of a row lie side by side, and the screen looks at the middle of them. */
+const placeOf = (lane) => -new DOMMatrixReadOnly(getComputedStyle(lane.element).transform).m41;
+const from = (lane, place) => ((place - lane.width / 2) % lane.width + lane.width) % lane.width;
+
+function drift(lane, place) {
+  const [start, end] = [lane.width / 2, lane.width * 1.5].map((x) => ({ transform: `translate3d(${-x}px, 0, 0)` }));
+  const long = lane.width / lane.speed * 1000;
+  lane.motion?.cancel();
+  lane.motion = lane.element.animate([start, end], { duration: long, iterations: Infinity, direction: lane.back ? "reverse" : "normal" });
+  const share = from(lane, place) / lane.width;
+  lane.motion.currentTime = (lane.back ? 1 - share : share) * long;
+  lane.motion.playbackRate = lane.rate;
+  lane.aim = null;
+}
+
+function glide(lane, middle) {
+  if (lane.aim === middle) return;
+  const here = placeOf(lane);
+  const wanted = middle - innerWidth / 2;
+  const far = ((wanted - here) % lane.width + lane.width * 1.5) % lane.width - lane.width / 2;
+  // Begin in the copy that leaves room to both sides.
+  const begin = from(lane, here) + lane.width / 2;
+  lane.motion?.cancel();
+  lane.motion = lane.element.animate(
+    [{ transform: `translate3d(${-begin}px, 0, 0)` }, { transform: `translate3d(${-(begin + far)}px, 0, 0)` }],
+    { duration: 950, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "forwards" },
+  );
+  lane.aim = middle;
+}
+
+function hurry(lane, rate) {
+  lane.rate = rate;
+  if (lane.aim === null) lane.motion?.updatePlaybackRate(rate);
+}
+
 function layLanes() {
-  const count = narrow.matches ? 8 : 6;
+  const count = narrow.matches ? 6 : 5;
   if (lanes.length !== count) {
     for (const one of names) one.marks.length = 1;
     lanes.length = 0;
@@ -238,13 +254,17 @@ function layLanes() {
         return copy === 1 ? mark : null;
       })).filter(Boolean);
       lanesHome.append(element);
-      lanes.push({ element, items, offset: null, speed: (number % 2 ? -1 : 1) * (20 + (number * 7) % 13), aim: null, slow: 1 });
+      lanes.push({ element, items, back: number % 2 === 1, speed: 22 + (number * 7) % 13, width: 0, aim: null, rate: 1, motion: null });
     }
   }
   for (const [number, lane] of lanes.entries()) {
-    lane.width = lane.element.scrollWidth / 3;
+    const width = lane.element.scrollWidth / 3;
+    if (Math.abs(width - lane.width) < 1) continue;
     // The names everybody knows come first.
-    lane.offset ??= lane.width / 2 - innerWidth * (0.10 + (number * 0.37) % 0.16);
+    const share = lane.width ? from(lane, placeOf(lane)) / lane.width : 0;
+    const place = lane.width ? width * (share + 0.5) : width - innerWidth * (0.10 + (number * 0.37) % 0.16);
+    lane.width = width;
+    drift(lane, place);
   }
   look();
 }
@@ -254,37 +274,20 @@ if (!calm) {
   layLanes();
   document.fonts?.ready.then(layLanes);
   addEventListener("resize", layLanes);
-  let rush = 0;
-  let before = scrollY;
-  let over = null;
-  lanesHome.addEventListener("pointermove", ({ target, pointerType }) => { over = pointerType === "mouse" ? target.closest(".lane") : null; });
-  lanesHome.addEventListener("pointerleave", () => { over = null; });
+  whileSeen(lanesHome, (visible) => {
+    for (const lane of lanes) if (lane.aim === null) lane.motion?.[visible ? "play" : "pause"]();
+  });
+  for (const kind of ["pointerover", "pointerleave"]) {
+    // A row slows down while the mouse is on it, so that its names can be read and pressed.
+    lanesHome.addEventListener(kind, ({ target, pointerType }) => {
+      const over = kind === "pointerover" && pointerType === "mouse" ? target.closest(".lane") : null;
+      for (const lane of lanes) hurry(lane, lane.element === over ? 0.12 : 1);
+    });
+  }
   lanesHome.addEventListener("click", ({ target }) => {
     if (target.tagName !== "B") return;
     ask.value = target.textContent;
     look();
-  });
-  const drift = (passed) => {
-    const quick = passed > 0 ? (scrollY - before) / passed : 0;
-    before = scrollY;
-    rush = mix(rush, between(-1, quick / 2600, 1), 1 - Math.exp(-passed * 5));
-    for (const lane of lanes) {
-      lane.slow = mix(lane.slow, over === lane.element ? 0.08 : 1, 1 - Math.exp(-passed * 6));
-      if (lane.aim === null) lane.offset += (lane.speed * lane.slow + Math.sign(lane.speed) * Math.abs(rush) * 260) * passed;
-      else {
-        const far = ((lane.aim - lane.offset) % lane.width + lane.width * 1.5) % lane.width - lane.width / 2;
-        lane.offset += far * (1 - Math.exp(-passed * 4.5));
-      }
-      lane.offset = (lane.offset % lane.width + lane.width) % lane.width;
-      // Three copies lie side by side, and the screen looks at the middle of them.
-      lane.element.style.transform = `translate3d(${-(lane.offset + lane.width / 2).toFixed(2)}px, 0, 0)`;
-    }
-  };
-  let stop = null;
-  whileSeen(lanesHome, (visible) => {
-    stop?.();
-    before = scrollY;
-    stop = visible ? eachFrame(drift) : null;
   });
 
   const examples = ["TikTok", "Instagram", "Netflix", "Reddit", "SoundCloud", "Facebook", "X", "YouTube"];
@@ -304,6 +307,7 @@ const screen = $("[data-screen]");
 const movie = $("[data-movie]");
 const chosen = $("[data-chosen]");
 const needle = $("[data-needle]");
+const now = $("[data-now]");
 const ends = Object.fromEntries($$("[data-end]").map((end) => [end.dataset.end, end]));
 const part = { from: 80, to: 165 };
 let playing = part.from;
@@ -317,9 +321,10 @@ function frameAt(seconds) {
 }
 
 function showMoment(seconds) {
-  screen.style.backgroundPosition = frameAt(seconds);
-  $("[data-now]").textContent = clock(seconds);
-  needle.style.left = `${seconds / FILM.length * 100}%`;
+  const [picture, words] = [frameAt(seconds), clock(seconds)];
+  if (screen.style.backgroundPosition !== picture) screen.style.backgroundPosition = picture;
+  if (now.textContent !== words) now.textContent = words;
+  needle.style.transform = `translateX(${seconds / FILM.length * 100}%)`;
 }
 
 const pieces = Array.from({ length: 14 }, (_, number) => `<i style="background-position:${frameAt((number + 0.5) / 14 * FILM.length)}"></i>`).join("");
@@ -350,6 +355,7 @@ function setEnd(name, seconds) {
 
 function grab() {
   held = touched = true;
+  cut.classList.add("held");
   // While somebody drags, the small pictures are quicker than any film.
   screen.classList.remove("rolling");
   movie.pause();
@@ -357,6 +363,7 @@ function grab() {
 
 function letGo() {
   held = false;
+  cut.classList.remove("held");
   playing = part.from;
   roll();
 }
@@ -450,43 +457,38 @@ if (!calm) {
       showMoment(part.from);
     });
   });
-  let stop = null;
   let waited = 0;
   whileSeen(cut, (visible) => {
-    stop?.();
-    stop = null;
-    if (!visible) {
-      movie.pause();
+    if (!visible) movie.pause();
+    else if (introDone && !held) roll();
+  });
+  everyWhileSeen(cut, 200, (passed) => {
+    if (held || !introDone) return;
+    if (screen.classList.contains("rolling")) {
+      const moment = movie.currentTime;
+      if (moment >= part.to || moment < part.from - 1) movie.currentTime = part.from;
+      else showMoment(moment);
       return;
     }
-    if (introDone && !held) roll();
-    stop = eachFrame((passed) => {
-      if (held || !introDone) return;
-      if (screen.classList.contains("rolling")) {
-        const now = movie.currentTime;
-        if (now >= part.to || now < part.from - 1) movie.currentTime = part.from;
-        else showMoment(now);
-        return;
-      }
-      // Without the film, for example on a slow connection, the small pictures go on.
-      waited += passed;
-      if (waited < 0.42) return;
-      waited = 0;
-      playing += FILM.length / FRAMES;
-      if (playing >= part.to) playing = part.from;
-      showMoment(playing);
-    });
+    // Without the film, for example on a slow connection, the small pictures go on.
+    waited += passed;
+    if (waited < 0.42) return;
+    waited = 0;
+    playing += FILM.length / FRAMES;
+    if (playing >= part.to) playing = part.from;
+    showMoment(playing);
   });
 }
 
-/* --------------------------------------------------- small scenes that show it */
+/* ------------------------------------------- the rest of it, one thing at a time */
 
+// Each one fills a small scene.  Some also give a rhythm, what to do in it, and how often to do it for a still picture.
 const SCENES = {
   music: (scene) => {
-    scene.innerHTML = `<div class="wave">${Array.from({ length: 34 }, (_, n) => `<i style="--n:${n};--h:${(0.22 + 0.78 * Math.abs(Math.sin(n * 0.9) * Math.cos(n * 0.37 + 0.4))).toFixed(2)};--d:${(-((n * 37) % 17) / 10).toFixed(1)}s"></i>`).join("")}</div>`;
+    scene.innerHTML = `<div class="wave">${Array.from({ length: 30 }, (_, n) => `<i style="--h:${(0.22 + 0.78 * Math.abs(Math.sin(n * 0.9) * Math.cos(n * 0.37 + 0.4))).toFixed(2)};--d:${(-((n * 37) % 17) / 9).toFixed(1)}s"></i>`).join("")}</div>`;
   },
   photos: (scene) => {
-    scene.innerHTML = `<div class="fan">${[1, 3, 4, 5, 2].map((number, place) => `<img src="img/photo-${number}.webp" alt="" loading="lazy" style="--n:${place}">`).join("")}</div>`;
+    scene.innerHTML = `<div class="fan">${[1, 3, 4, 5, 2].map((number, place) => `<img src="img/photo-${number}.webp" alt="" style="--n:${place}">`).join("")}</div>`;
     const cards = $$("img", scene);
     return [1500, () => {
       const top = cards.shift();
@@ -496,7 +498,7 @@ const SCENES = {
         top.classList.remove("away");
         top.style.setProperty("--n", cards.length);
         cards.push(top);
-      }, 420);
+      }, 480);
     }];
   },
   playlists: (scene) => {
@@ -504,60 +506,96 @@ const SCENES = {
     scene.innerHTML = `<ul class="ticks">${films.map(([name, size]) => `<li><i>${icon("check")}</i><span>${name}</span><em>${size} MB</em></li>`).join("")}</ul>`;
     const lines = $$("li", scene);
     let step = 0;
-    return [620, () => {
-      step = (step + 1) % 10;
-      lines.forEach((line, place) => line.classList.toggle("on", step > place && !(place === 1 && step > 5) && step < 10));
+    return [520, () => {
+      step += 1;
+      lines.forEach((line, place) => line.classList.toggle("on", step > place && !(place === 1 && step > 5)));
     }, 6];
   },
   subtitles: (scene) => {
-    const lines = ["Good morning.", "A butterfly!", "It's looking at me.", "Don't move."];
+    const lines = ["Good morning.", "A butterfly!", "Don't move."];
     scene.innerHTML = '<div class="srt"><small></small><p></p></div>';
     const [time, words] = [$("small", scene), $("p", scene)];
     let step = 0;
-    return [70, () => {
-      const line = lines[Math.floor(step / 34) % lines.length];
-      const from = 12 + (Math.floor(step / 34) % lines.length) * 4;
-      time.textContent = `00:00:${from},000 --> 00:00:${from + 3},200`;
-      words.textContent = line.slice(0, step % 34);
+    return [75, () => {
+      const line = Math.floor(step / 26) % lines.length;
+      time.textContent = `00:00:${12 + line * 4},000 --> 00:00:${15 + line * 4},200`;
+      words.textContent = lines[line].slice(0, step % 26);
       step += 1;
-    }, 30];
+    }, 24];
   },
   many: (scene) => {
-    scene.innerHTML = `<div class="pours">${[3.4, 5.2, 4.1, 6.3, 2.9].map((seconds, place) => `<p style="--s:${seconds}s;--d:${-place * 1.3}s"><i></i></p>`).join("")}</div>`;
+    scene.innerHTML = `<div class="pours">${[3.4, 5.2, 4.1, 6.3].map((seconds, place) => `<div style="--s:${seconds}s;--d:${-place * 1.3}s"><i></i></div>`).join("")}</div>`;
   },
   browser: (scene) => {
-    scene.innerHTML = `<div class="tab"><p><i></i><i></i><i></i><span>instagram.com/reel/</span></p><b><img src="img/icon-32.png" width="16" height="16" alt="">Save with ClipDock</b></div><img class="dock" src="img/icon-192.png" width="54" height="54" alt=""><span class="flying">${icon("link")}</span><svg class="hand" viewBox="0 0 24 24"><path d="M5 3l14 8.5-6.2 1.3L9.8 19z"/></svg>`;
+    scene.innerHTML = `<div class="tab"><div><i></i><i></i><i></i><span>instagram.com/reel/</span></div><b><img src="img/icon-32.png" width="18" height="18" alt="">Save with ClipDock</b></div><img class="dock" src="img/icon-192.png" alt=""><span class="flying">${icon("link")}</span><svg class="hand" viewBox="0 0 24 24"><path d="M5 3l14 8.5-6.2 1.3L9.8 19z"/></svg>`;
   },
   engine: (scene) => {
     scene.innerHTML = '<svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50"/><circle class="run" cx="60" cy="60" r="50" pathLength="100"/><path d="m43 61 12 12 24-26" pathLength="100"/></svg>';
   },
   looks: (scene) => {
     const all = ["dark", "aurora", "dawn", "midnight", "matcha", "dusk", "paper", "mocha", "pop", "light"];
-    scene.innerHTML = '<div class="mini"><span><i></i><i></i><i></i></span><p><b></b><b></b><b></b></p></div>';
+    scene.innerHTML = '<div class="mini"><span><i></i><i></i><i></i></span><div><b></b><b></b><b></b></div></div>';
     const mini = $(".mini", scene);
     let step = 0;
     mini.dataset.look = all[0];
-    return [1300, () => { mini.dataset.look = all[step = (step + 1) % all.length]; }];
+    return [1100, () => { mini.dataset.look = all[step = (step + 1) % all.length]; }];
   },
 };
 
-for (const scene of $$("[data-scene]")) {
-  const [every, act, still = 0] = SCENES[scene.dataset.scene](scene) ?? [];
-  if (calm) {
-    for (let times = 0; times < still; times += 1) act();
-    continue;
+const show = $("[data-show]");
+const stand = $("[data-stand]");
+const bits = $$("[data-bit]");
+const EACH = 5.6;
+let current = -1;
+let beat = null;
+let sinceBeat = 0;
+let spentHere = 0;
+
+function present(number) {
+  if (number === current) return;
+  current = number;
+  spentHere = sinceBeat = 0;
+  bits.forEach((bit, place) => {
+    bit.classList.toggle("on", place === number);
+    $("button", bit).setAttribute("aria-pressed", String(place === number));
+  });
+  for (const old of $$(".scene", stand)) {
+    if (calm) old.remove();
+    else {
+      old.classList.add("leaves");
+      old.addEventListener("animationend", ({ target }) => target === old && old.remove());
+    }
   }
-  let waited = 0;
-  let stop = null;
-  whileSeen(scene, (visible) => {
-    scene.classList.toggle("live", visible);
-    stop?.();
-    stop = visible && act ? eachFrame((passed) => {
-      waited += passed * 1000;
-      if (waited < every) return;
-      waited = 0;
-      act();
-    }) : null;
+  const scene = document.createElement("div");
+  scene.className = "scene";
+  stand.append(scene);
+  beat = SCENES[bits[number].dataset.bit](scene) ?? null;
+  if (calm && beat) for (let times = 0; times < (beat[2] ?? 0); times += 1) beat[1]();
+  // A fresh line under the picture starts to fill again.
+  const caption = Object.assign(document.createElement("p"), { textContent: $("p", bits[number]).textContent });
+  $("p:last-child", show).replaceWith(caption);
+}
+
+present(0);
+bits.forEach((bit, number) => {
+  const button = $("button", bit);
+  button.addEventListener("click", () => present(number));
+  button.addEventListener("focus", () => present(number));
+  bit.addEventListener("pointerenter", ({ pointerType }) => pointerType === "mouse" && present(number));
+});
+if (!calm) {
+  // It goes through them slowly, and waits while the mouse is there.
+  const home = $("#more");
+  show.style.setProperty("--stay", `${EACH}s`);
+  show.classList.add("timed");
+  everyWhileSeen(home, 35, (passed) => {
+    sinceBeat += passed * 1000;
+    if (beat && sinceBeat >= beat[0]) {
+      sinceBeat = 0;
+      beat[1]();
+    }
+    if (!home.matches(":hover") || !matchMedia("(hover: hover)").matches) spentHere += passed;
+    if (spentHere >= EACH) present((current + 1) % bits.length);
   });
 }
 
@@ -609,8 +647,7 @@ if (!calm) {
     )).join("<br>");
     $$(".w > span", line).forEach((one, number) => one.style.setProperty("--n", number));
   }
-  for (const group of $$("[data-soft]")) [...group.children].forEach((one, number) => one.style.setProperty("--n", number));
   document.documentElement.classList.add("arrives");
-  for (const one of $$("[data-rise], [data-soft]")) whenSeen(one, 0.15, () => one.classList.add("here"));
+  for (const one of $$("[data-rise]")) whenSeen(one, 0.15, () => one.classList.add("here"));
 }
 wait(60).then(() => document.documentElement.classList.add("awake"));

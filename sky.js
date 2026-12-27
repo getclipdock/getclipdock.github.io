@@ -7,7 +7,7 @@ export const sky = (() => {
   const gl = canvas?.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
 
   // What the page asks for, and where the light is right now on its way there.
-  const wanted = { glow: 1, warm: 1, calm: 0, hush: 0, fill: 0, filled: 0, awake: 1, x: 0, y: 0 };
+  const wanted = { glow: 1, warm: 1, calm: 0, hush: 0, drift: 0, x: 0, y: 0 };
   const now = { ...wanted, glow: 0 };
   const PALETTES = {
     night: ["#05061a", "#1322b8", "#2a1fd6", "#ff5c8a", "#ffb482"],
@@ -40,7 +40,7 @@ export const sky = (() => {
   const FRAGMENT = `
     precision highp float;
     uniform vec2 size, pointer;
-    uniform float time, glow, warm, calm, hush, fill, filled, awake;
+    uniform float time, glow, warm, calm, hush, drift;
     uniform vec3 colours[5];
 
     float grain(vec2 p) {
@@ -53,11 +53,12 @@ export const sky = (() => {
       vec2 uv = gl_FragCoord.xy / size;
       float wide = size.x / size.y;
       vec2 p = (uv - .5) * vec2(min(wide, 2.1), 1.) * 1.55;
-      p += pointer * vec2(.10, .07) * (1. - length(uv - .5));
+      p += pointer * vec2(.15, .10) * (1. - length(uv - .5));
+      p.y -= drift;
 
       // Folding the plane over itself a few times is what makes it flow like silk.
       vec2 q = p;
-      float t = time * .145;
+      float t = time * .37;
       for (int fold = 1; fold < 5; fold++) {
         float k = float(fold);
         q.x += .50 / k * sin(k * 1.25 * q.y + t * 1.10 + k * 1.9);
@@ -84,7 +85,11 @@ export const sky = (() => {
       vec3 cloth = mix(mix(colours[2], colours[3], .72), colours[3], smoothstep(.15, .60, curtain));
       cloth = mix(cloth, colours[4], smoothstep(.66, 1., curtain) * .86);
       cloth = mix(cloth, mix(colours[3], colours[2], .58), smoothstep(.16, 1.0, trail));
-      light = mix(light, cloth, clamp(curtain * folds * along * warm, 0., 1.) * .90);
+      // Light runs up along the cloth, one soft wave after the other.
+      float run = .5 + .5 * sin((p.x * .54 + p.y * .84) * 3.4 - time * 1.25);
+      run = run * run * run;
+      cloth *= .84 + .62 * run;
+      light = mix(light, cloth, clamp(curtain * folds * along * warm * (.88 + .3 * run), 0., 1.) * .92);
 
       // A second, fainter one far away.
       float far = p.x * .8 + p.y * .7 + .95 + .22 * sin(p.y * 1.7 - t * 1.1);
@@ -94,14 +99,6 @@ export const sky = (() => {
       float edge = smoothstep(.10, .78, abs(uv.x - .5) * 1.7 + abs(uv.y - .5) * .35);
       light *= mix(1., .16 + .84 * edge, calm);
       light *= glow;
-
-      // The download that fills the page from the left.
-      float front = fill + .012 * sin(uv.y * 9. + time * 1.4) + .008 * sin(uv.y * 23. - time * 2.1);
-      float done = 1. - smoothstep(front - .10, front + .015, uv.x);
-      float rim = exp(-abs(uv.x - front) * 34.);
-      vec3 poured = mix(colours[2], colours[3], smoothstep(front - .5, front, uv.x)) * done * .34 + mix(colours[3], colours[4], .5) * rim * .42;
-      poured = mix(vec3(dot(poured, vec3(.3, .5, .2))) * .75, poured, awake);
-      light += poured * filled;
 
       vec3 seen = colours[0] + light * (1. - .82 * hush);
       seen = seen / (1. + max(max(seen.r, seen.g), seen.b) * .12);
@@ -129,7 +126,7 @@ export const sky = (() => {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(gl.getAttribLocation(program, "at"));
   gl.vertexAttribPointer(gl.getAttribLocation(program, "at"), 2, gl.FLOAT, false, 0, 0);
-  const place = Object.fromEntries(["size", "pointer", "time", "glow", "warm", "calm", "hush", "fill", "filled", "awake", "colours"].map((name) => [name, gl.getUniformLocation(program, name)]));
+  const place = Object.fromEntries(["size", "pointer", "time", "glow", "warm", "calm", "hush", "drift", "colours"].map((name) => [name, gl.getUniformLocation(program, name)]));
 
   // A slow computer gets a coarser sky. It is soft, so hardly anybody will see that.
   let detail = 1;
@@ -147,37 +144,35 @@ export const sky = (() => {
   }
 
   let last = 0;
-  let before = 0;
   let clock = 40 + Math.random() * 60;
 
   function draw(passed, atOnce = false) {
     // The same easing on a slow and on a fast screen.
     const pace = (seconds) => (atOnce ? 1 : 1 - Math.exp(-passed / seconds));
-    for (const name in wanted) now[name] += (wanted[name] - now[name]) * pace(name === "fill" ? .10 : name === "awake" ? .25 : .7);
+    for (const name in wanted) now[name] += (wanted[name] - now[name]) * pace(name === "drift" ? .16 : name === "x" || name === "y" ? .5 : .7);
     colours.forEach((colour, number) => colour.forEach((value, part) => { colour[part] += (palette[number][part] - value) * pace(1.1); }));
-    clock += passed;
+    // A little slower where people read.
+    clock += passed * (1 - .28 * now.calm);
     gl.uniform2f(place.size, canvas.width, canvas.height);
     gl.uniform2f(place.pointer, now.x, now.y);
-    for (const name of ["glow", "warm", "calm", "hush", "fill", "filled", "awake"]) gl.uniform1f(place[name], now[name]);
+    for (const name of ["glow", "warm", "calm", "hush", "drift"]) gl.uniform1f(place[name], now[name]);
     gl.uniform1f(place.time, clock);
     gl.uniform3fv(place.colours, colours.flat());
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   function step(moment) {
-    requestAnimationFrame(step);
-    const gap = moment - before;
-    before = moment;
+    const gap = moment - last;
+    last = moment;
     struggles = gap > 34 && gap < 250 ? struggles + 1 : Math.max(0, struggles - 1);
-    if (struggles > 45 && detail > .3) {
+    if (struggles > 30 && detail > .3) {
       detail *= .6;
       struggles = 0;
       fit();
     }
-    const passed = (moment - last) / 1000;
-    if (passed < 1 / 45) return;  // half of a usual screen's pictures are plenty for something this slow
-    last = moment;
-    draw(Math.min(.1, passed));
+    draw(Math.min(.1, gap / 1000));
+    // Sixty pictures a second at most, also on a screen that could show more.
+    setTimeout(() => requestAnimationFrame(step), 12);
   }
 
   new ResizeObserver(fit).observe(canvas);

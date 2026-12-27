@@ -21,12 +21,15 @@
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="preload" href="font/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2">
-<link rel="stylesheet" href="window.css">
-<link rel="stylesheet" href="looks.css?v=2">
-<link rel="modulepreload" href="tools.js">
-<link rel="modulepreload" href="sky.js">
-<link rel="modulepreload" href="window.js">
+<!-- Browsers keep files for ten minutes. When one of these changes, raise the number everywhere in this block. -->
+<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="window.css?v=3">
+<link rel="stylesheet" href="looks.css?v=3">
+<script type="importmap">{ "imports": { "./tools.js": "./tools.js?v=3", "./sky.js": "./sky.js?v=3", "./window.js": "./window.js?v=3" } }</script>
+<link rel="modulepreload" href="tools.js?v=3">
+<link rel="modulepreload" href="sky.js?v=3">
+<link rel="modulepreload" href="window.js?v=3">
+<script type="module" src="app.js?v=3"></script>
 <script>document.documentElement.classList.add("js")</script>
 <script type="application/ld+json">
 {
@@ -51,7 +54,6 @@
  }
 }
 </script>
-<script type="module" src="app.js?v=2"></script>
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -119,7 +121,7 @@
     </div>
     <div class="looks" data-looks role="group" aria-label="Looks"></div>
   </div>
-  <p class="note">This window is a working model in your browser. Press anything, nothing gets saved. Pick a look, and the whole page wears it.</p>
+  <p class="note">This is a working model. Press anything, nothing gets saved. Pick a look, and the whole page wears it.</p>
 </section>
 
 <section class="sites" id="sites">
@@ -135,94 +137,97 @@
   <div class="lanes" data-lanes aria-hidden="true"></div>
 </section>
 
-<section class="part wrap" id="part">
-  <div class="words">
+<section class="pair wrap">
+  <div class="half" id="part">
     <h2 data-rise>Only the part you need</h2>
     <p>Say where to start and where to stop. ClipDock fetches that part and leaves the rest. Drag the two ends and see.</p>
+    <div class="cut" data-cut>
+      <div class="screen" data-screen role="img" aria-label="The chosen part of the film Big Buck Bunny"><video data-movie data-src="film/bunny.mp4" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video><i data-now>1:20</i><small>Big Buck Bunny, (CC) Blender Foundation</small></div>
+      <div class="reel" data-reel>
+        <div class="frames" data-frames aria-hidden="true"></div>
+        <div class="chosen" data-chosen></div>
+        <button type="button" class="end" data-end="from" role="slider" aria-label="Start of the part" aria-valuemin="0" aria-valuemax="635"></button>
+        <button type="button" class="end" data-end="to" role="slider" aria-label="End of the part" aria-valuemin="0" aria-valuemax="635"></button>
+        <span class="needle" data-needle></span>
+      </div>
+    </div>
     <p class="sum"><b data-span>1:20 to 2:45</b><span data-saves>38 MB instead of 282 MB</span></p>
   </div>
-  <div class="cut" data-cut>
-    <div class="screen" data-screen role="img" aria-label="The chosen part of the film Big Buck Bunny"><video data-movie data-src="film/bunny.mp4" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video><i data-now>1:20</i></div>
-    <div class="reel" data-reel>
-      <div class="frames" data-frames aria-hidden="true"></div>
-      <div class="chosen" data-chosen></div>
-      <button type="button" class="end" data-end="from" role="slider" aria-label="Start of the part" aria-valuemin="0" aria-valuemax="635"></button>
-      <button type="button" class="end" data-end="to" role="slider" aria-label="End of the part" aria-valuemin="0" aria-valuemax="635"></button>
-      <span class="needle" data-needle></span>
+  <div class="half" id="hold" data-state="paused">
+    <h2 data-rise>Stops. Goes on.</h2>
+    <p>Pause it, close ClipDock, switch off your PC. It goes on from the same place. If a site doesn't allow that, ClipDock says so.</p>
+    <div class="cut">
+      <div class="screen monitor" role="img" aria-label="A download that stops at 43 percent, stays there while the PC is off, and then goes on from there">
+        <div class="lit"><span data-percent>43%</span><small data-amount>120 MB of 280 MB</small></div>
+        <svg class="i power" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
+      </div>
+      <div class="gauge"><i data-rail></i></div>
+    </div>
+    <p class="sum"><b data-story>Paused at 43%</b></p>
+  </div>
+</section>
+
+<section class="also wrap" id="more">
+  <div>
+    <h2 data-rise>And the rest of it</h2>
+    <ul class="bits" data-bits>
+      <li data-bit="music"><button type="button">Music</button><p>As MP3, with the cover and the name of the artist.</p></li>
+      <li data-bit="photos"><button type="button">Photos</button><p>In the largest size the site has. Keep the original, or save JPG or PNG.</p></li>
+      <li data-bit="playlists"><button type="button">Playlists</button><p>See the size of every video and tick the ones you want.</p></li>
+      <li data-bit="subtitles"><button type="button">Subtitles</button><p>As SRT or VTT files, also the automatic ones.</p></li>
+      <li data-bit="many"><button type="button">Many at once</button><p>Up to six downloads together, each with its own pause.</p></li>
+      <li data-bit="browser"><button type="button">Browser button</button><p>One click sends the page you are looking at to ClipDock.</p></li>
+      <li data-bit="engine"><button type="button">Stays up to date</button><p>Sites change all the time. ClipDock can update the part that reads them.</p></li>
+      <li data-bit="looks"><button type="button">Twelve looks</button><p>From calm to loud. Try them on the window above.</p></li>
+    </ul>
+  </div>
+  <div class="show" data-show aria-hidden="true"><div class="stand" data-stand></div><p></p></div>
+</section>
+
+<section class="watch wrap">
+  <div id="film">
+    <h2 data-rise>All of it in 39 seconds</h2>
+    <div class="cinema">
+      <video data-preview data-src="film/preview.mp4" poster="img/poster.webp" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
+      <video data-video preload="none" playsinline controls><source src="film/clipdock.mp4" type="video/mp4"></video>
+      <button type="button" class="start" data-start aria-label="Play the film"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
     </div>
   </div>
-</section>
-
-<section class="hold" id="hold" data-state="paused">
-  <div class="pin">
-    <div class="wrap">
-      <h2>Stops. Goes on.</h2>
-      <p data-how>Stop scrolling, and this download pauses. Scroll on, and it goes on from the same place, not from zero. ClipDock does that too, even after you close it or switch off your PC.</p>
-      <div class="big"><span data-percent>43%</span><div><b data-status>Paused</b><small data-amount>120 MB of 280 MB</small></div></div>
-    </div>
-    <div class="rail"><i data-rail></i></div>
-    <div class="wrap"><p class="fine-note">A few sites don't allow this, and ClipDock tells you which.</p></div>
+  <div id="before">
+    <h2 data-rise>Before you install</h2>
+    <dl>
+      <div><dt>Windows will warn you</dt><dd>The installer isn't signed, because that costs money every year. Press <b>More info</b>, then <b>Run anyway</b>. Anyone can <a href="https://github.com/Abdalllah10Ahmed/ClipDock">look at the code</a>.</dd></div>
+      <div><dt>It may need a helper</dt><dd>FFmpeg joins picture and sound. If your PC doesn't have it, ClipDock offers to fetch it, once (186 MB).</dd></div>
+      <div><dt>Some things stay closed</dt><dd>Netflix, Spotify and others lock their files. Private posts don't open either.</dd></div>
+      <div><dt>It doesn't watch you</dt><dd>No account, no ads, no tracking. It asks GitHub and PyPI for updates, and you can turn that off.</dd></div>
+    </dl>
   </div>
-</section>
-
-<section class="also wrap">
-  <h2 data-rise>And the rest of it</h2>
-  <ul class="bits" data-soft>
-    <li><div class="scene" data-scene="music" aria-hidden="true"></div><h3>Music</h3><p>As MP3, with the cover and the name of the artist.</p></li>
-    <li><div class="scene" data-scene="photos" aria-hidden="true"></div><h3>Photos</h3><p>In the largest size the site has. Keep the original, or save JPG or PNG.</p></li>
-    <li><div class="scene" data-scene="playlists" aria-hidden="true"></div><h3>Playlists</h3><p>See the size of every video and tick the ones you want.</p></li>
-    <li><div class="scene" data-scene="subtitles" aria-hidden="true"></div><h3>Subtitles</h3><p>As SRT or VTT files, also the automatic ones.</p></li>
-    <li><div class="scene" data-scene="many" aria-hidden="true"></div><h3>Many at once</h3><p>Up to six downloads together, each with its own pause.</p></li>
-    <li><div class="scene" data-scene="browser" aria-hidden="true"></div><h3>Your browser</h3><p>One button sends the page you are looking at to ClipDock.</p></li>
-    <li><div class="scene" data-scene="engine" aria-hidden="true"></div><h3>New versions</h3><p>Sites change all the time. ClipDock can update the part that reads them by itself.</p></li>
-    <li><div class="scene" data-scene="looks" aria-hidden="true"></div><h3>Twelve looks</h3><p>From calm to loud. Try them on the window above.</p></li>
-  </ul>
-</section>
-
-<section class="film wrap" id="film">
-  <h2 data-rise>The whole thing in 39 seconds</h2>
-  <div class="cinema">
-    <video data-preview data-src="film/preview.mp4" poster="img/poster.webp" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
-    <video data-video preload="none" playsinline controls><source src="film/clipdock.mp4" type="video/mp4"></video>
-    <button type="button" class="start" data-start aria-label="Play the film"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
-  </div>
-</section>
-
-<section class="before wrap" id="before">
-  <h2 data-rise>Before you install</h2>
-  <div class="facts2" data-soft>
-    <article><h3>Windows will warn you</h3><p>The installer is not signed, because a certificate costs money every year. Press <b>More info</b>, then <b>Run anyway</b>. The whole program is open, so anyone can <a href="https://github.com/Abdalllah10Ahmed/ClipDock">look at the code</a>.</p></article>
-    <article><h3>It may need a helper</h3><p>FFmpeg joins picture and sound and makes MP3s. If your PC doesn't have it, ClipDock offers to fetch it on the first start. That's 186 MB, once.</p></article>
-    <article><h3>Some things stay closed</h3><p>Netflix, Spotify, Disney+ and others lock their files. Private posts and posts for members only don't open either. Live streams can be saved when they are over.</p></article>
-    <article><h3>It doesn't watch you</h3><p>No account, no ads, no tracking. It talks to the site you paste a link from, and to GitHub and PyPI to look for updates. You can turn that off.</p></article>
-  </div>
-  <p class="fair">Only save what you have the right to save.</p>
 </section>
 
 <section class="questions wrap" id="questions">
   <h2 data-rise>Questions</h2>
+  <div class="asked">
   <div>
     <details><summary>Is it really free?</summary><p>Yes, all of it. There is no paid version. If you like it, you can <a href="https://paypal.me/AbdallahAhmed011">say thanks with PayPal</a>, but nothing depends on it.</p></details>
     <details><summary>Where do my files go?</summary><p>Into your Downloads folder. You can choose another folder right next to the Download button.</p></details>
     <details><summary>A link doesn't work. What now?</summary><p>Sites change often. In ClipDock, open Settings, then Updates, and press Update next to Download engine. If that doesn't help, <a href="https://github.com/Abdalllah10Ahmed/ClipDock/issues/new/choose">send the link with this short form</a>, or write to <a href="mailto:abdallah10ahmed10@gmail.com">abdallah10ahmed10@gmail.com</a>.</p></details>
     <details><summary>Does it run on a Mac or a phone?</summary><p>No, only on Windows 10 and 11, 64-bit. Apps called ClipDock in the phone stores are made by other people and have nothing to do with this one.</p></details>
+  </div>
+  <div>
     <details><summary>Do I need to be an administrator?</summary><p>No. It installs for you only. You remove it like any other app, in the Windows settings under Apps.</p></details>
     <details><summary>How do I get new versions?</summary><p>ClipDock tells you when there is one, and one click installs it.</p></details>
-    <details><summary>Who makes it?</summary><p>Abdallah Ahmed, an engineering student in Egypt. The code is on <a href="https://github.com/Abdalllah10Ahmed/ClipDock">GitHub</a> under the MIT licence.</p></details>
+    <details><summary>Who makes it?</summary><p>Abdallah Ahmed, an engineering student in Egypt. The code is on <a href="https://github.com/Abdalllah10Ahmed/ClipDock">GitHub</a> under the MIT licence. ClipDock isn't connected with the sites it works with. The films shown here are (CC) Blender Foundation, <a href="https://studio.blender.org">studio.blender.org</a>. The photos from space are from NASA.</p></details>
+    <p class="fair">Only save what you have the right to save.</p>
+  </div>
   </div>
 </section>
 </main>
 
-<footer>
-  <div class="last">
-    <p class="big-line" data-rise>Free. No ads.<br>No account.</p>
-    <a class="get" href="https://github.com/Abdalllah10Ahmed/ClipDock/releases/latest/download/ClipDock-Setup.exe" data-get><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>Download for Windows</span></a>
-    <p class="facts" data-facts>Version <span data-version>0.6.0</span>, <span data-size-now>43 MB</span>, for Windows 10 and 11</p>
-  </div>
-  <div class="foot">
-    <p class="wrap"><a href="https://github.com/Abdalllah10Ahmed/ClipDock">Code on GitHub</a><a href="https://github.com/Abdalllah10Ahmed/ClipDock/releases">What is new</a><a href="https://github.com/Abdalllah10Ahmed/ClipDock/issues/new/choose">Report a problem</a><a href="mailto:abdallah10ahmed10@gmail.com">Write to me</a><a href="https://paypal.me/AbdallahAhmed011">Say thanks</a></p>
-    <p class="fine wrap">Made by Abdallah Ahmed in Egypt. Films on this page: (CC) Blender Foundation | studio.blender.org. Photos from space: NASA. This page has no cookies and no trackers. ClipDock is not connected with the sites named here, or with other apps of the same name.</p>
-  </div>
+<footer class="last wrap">
+  <p class="big-line" data-rise>Free. No ads. No account.</p>
+  <a class="get" href="https://github.com/Abdalllah10Ahmed/ClipDock/releases/latest/download/ClipDock-Setup.exe" data-get><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span>Download for Windows</span></a>
+  <p class="facts" data-facts>Version <span data-version>0.6.0</span>, <span data-size-now>43 MB</span>, for Windows 10 and 11</p>
+  <p class="ways"><a href="https://github.com/Abdalllah10Ahmed/ClipDock">GitHub</a><a href="mailto:abdallah10ahmed10@gmail.com">Write to me</a><a href="https://paypal.me/AbdallahAhmed011">Say thanks</a></p>
 </footer>
 
 <dialog data-next aria-labelledby="next-title">

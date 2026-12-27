@@ -9,16 +9,16 @@ The page at <https://getclipdock.github.io/>, for the Windows app [ClipDock](htt
 | `sky.js` | the moving light behind everything, drawn on the graphics card, and its colours for each look |
 | `window.js`, `window.css` | the working model of the ClipDock window, and the tour it gives by itself |
 | `looks.css` | the twelve looks of the app, with the same colours as [`themes.py`](https://github.com/Abdalllah10Ahmed/ClipDock/blob/main/youtube_downloader/gui/themes.py) |
-| `app.js` | the rest: the site search, the trim, the pause that follows your scrolling, the small scenes, the film |
+| `app.js` | the rest: the site search, the trim, the short story about the pause, the small scenes, the film |
 | `tools.js` | small things the others share |
 | `img`, `font` | pictures and the typeface |
 | `film` | the 39-second film, a short preview of it, and Big Buck Bunny for the trim. A browser only loads the seconds it shows |
 
 There is one background for the whole page. `MOODS` in `app.js` says how bright it is behind each part: strong at the start and at the end, dark where people read.
 
-People who asked their system for less motion get the same page standing still, and a computer without a usable graphics card gets a simple gradient. Try both when you change something that moves.
+People who asked their system for less motion get the same page standing still, and a computer without a usable graphics card gets a simple gradient. Try both when you change something that moves. What moves all the time is left to the graphics card (`transform` in CSS or `element.animate`), and numbers change a few times a second, so that the page stays smooth on a slow computer.
 
-To see a change before it goes online, run `python -m http.server` in this folder and open <http://localhost:8000>. Browsers keep files for ten minutes, so raise the number behind `style.css?v=`, `looks.css?v=` and `app.js?v=` in `index.html` when you change those.
+To see a change before it goes online, run `python -m http.server` in this folder and open <http://localhost:8000>. Browsers keep files for ten minutes, so when you change a style or a script, raise the number behind `?v=` in the head of `index.html`, everywhere at once.
 
 The version and the size of the installer come from the latest release by themselves. The names in "Does it work with" come from [the list of tested sites](https://github.com/Abdalllah10Ahmed/ClipDock/blob/main/docs/SITES.md).
 

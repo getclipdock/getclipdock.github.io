@@ -24,7 +24,8 @@
   color: var(--text);
   font: 400 calc(13 * var(--u)) / 1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent), 0 60px 130px -30px rgba(0, 0, 14, .8), 0 20px 50px -20px rgba(0, 0, 14, .6);
-  transition: --base .9s, --panel .9s, --card .9s, --field .9s, --line .9s, --text .9s, --muted .9s, --selected .9s, --bar .9s, --mark .9s, --on-accent .9s;
+  /* In a few steps, because every step repaints the whole window. */
+  transition: --base .8s steps(14), --panel .8s steps(14), --card .8s steps(14), --field .8s steps(14), --line .8s steps(14), --text .8s steps(14), --muted .8s steps(14), --selected .8s steps(14), --bar .8s steps(14), --mark .8s steps(14), --on-accent .8s steps(14);
 }
 .app .i { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
 .app b { font-weight: 650; }
@@ -118,7 +119,7 @@
 .what { flex: 1; min-width: 0; display: grid; gap: calc(2 * var(--u)); font-variant-numeric: tabular-nums; }
 .what b, .what small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .track { height: calc(3.5 * var(--u)); margin-top: calc(3 * var(--u)); border-radius: 9px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; }
-.track i { display: block; height: 100%; transform: scaleX(0); transform-origin: 0 50%; border-radius: inherit; background: var(--accent); }
+.track i { display: block; height: 100%; transform: scaleX(0); transform-origin: 0 50%; border-radius: inherit; background: var(--accent); transition: transform .14s linear; }
 .paused .track i { background: var(--muted); }
 .do { display: flex; gap: calc(3 * var(--u)); color: var(--muted); }
 .do button, .do > .i { display: grid; place-items: center; padding: calc(6 * var(--u)); border-radius: calc(7 * var(--u)); box-sizing: content-box; }

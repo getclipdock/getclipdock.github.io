@@ -1,6 +1,6 @@
 /* The working model of ClipDock, and the tour it gives by itself until somebody takes over. */
 
-import { $, $$, between, calm, clock, eachFrame, icon, megabytes, narrow, wait, whileSeen } from "./tools.js";
+import { $, $$, between, calm, clock, icon, megabytes, narrow, wait, whileSeen } from "./tools.js";
 import { sky } from "./sky.js";
 
 const root = document.documentElement;
@@ -189,9 +189,9 @@ function addJob({ title, picture, time, about: line, size }) {
   const bar = $(".track i", row);
   const hold = $("[data-hold-row]", row);
   const seconds = between(3.5, size / 42, 9);
+  const TICK = 0.125;
   let done = 0;
   let running = true;
-  let drawn = 0;
 
   const draw = (speed) => {
     const percent = `${Math.floor(done / size * 100)}%`;
@@ -199,33 +199,32 @@ function addJob({ title, picture, time, about: line, size }) {
     if (narrow.matches) words.textContent = running ? `${percent} · ${megabytes(done)}` : `Paused · ${percent}`;
     else words.textContent = running ? `${line} · ${part} · ${speed.toFixed(1)} MB/s · ${Math.max(1, Math.ceil((size - done) / speed))} s left` : `${line} · Paused · ${part}`;
   };
-  const stop = eachFrame((passed, now) => {
+  const advance = () => {
     if (!row.isConnected) {
-      stop();
+      clearInterval(timer);
       return;
     }
+    const now = performance.now();
     const speed = size / seconds * (1 + 0.16 * Math.sin(now / 420) + 0.07 * Math.sin(now / 97));
-    if (running) done = Math.min(size, done + speed * passed);
+    if (running && !document.hidden) done = Math.min(size, done + speed * TICK);
     bar.style.transform = `scaleX(${done / size})`;
-    if (now - drawn > 120) {
-      drawn = now;
-      draw(speed);
-    }
+    draw(speed);
     if (done < size) return;
-    stop();
+    clearInterval(timer);
     row.classList.remove("busy");
     row.classList.add("saved");
     words.textContent = `${line} · ${megabytes(size)}`;
     $(".track", row).remove();
     $(".do", row).innerHTML = icon("play") + icon("folder") + icon("more");
     countRunning();
-  });
+  };
+  const timer = setInterval(advance, TICK * 1000);
+  advance();
   hold.addEventListener("click", () => {
     running = !running;
     row.classList.toggle("paused", !running);
     hold.innerHTML = icon(running ? "pause" : "play");
     hold.setAttribute("aria-label", running ? "Pause" : "Go on");
-    drawn = 0;
   });
   $("[data-drop]", row).addEventListener("click", () => {
     row.remove();
@@ -309,15 +308,17 @@ const STAY = 9.2;
 let guided = !calm;
 
 function stay(button) {
+  button.style.setProperty("--stay", `${STAY}s`);
+  button.classList.add("timed");
   return new Promise((done) => {
     let spent = 0;
-    const stop = eachFrame((passed) => {
-      if (seen) spent += passed;
-      button.style.setProperty("--done", guided ? Math.min(1, spent / STAY) : 0);
+    const timer = setInterval(() => {
+      if (seen && !document.hidden) spent += 0.1;
       if (guided && spent < STAY) return;
-      stop();
+      clearInterval(timer);
+      button.classList.remove("timed");
       done();
-    });
+    }, 100);
   });
 }
 
@@ -327,7 +328,6 @@ async function giveTour() {
     if (!byHand) wear(look);
     start(name, true);
     await stay($(`[data-play=${name}]`));
-    $(`[data-play=${name}]`).style.removeProperty("--done");
   }
 }
 

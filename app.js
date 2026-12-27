@@ -310,6 +310,7 @@ const needle = $("[data-needle]");
 const now = $("[data-now]");
 const ends = Object.fromEntries($$("[data-end]").map((end) => [end.dataset.end, end]));
 const part = { from: 80, to: 165 };
+let reelWide = reel.clientWidth;
 let playing = part.from;
 let held = false;
 let touched = false;
@@ -324,7 +325,7 @@ function showMoment(seconds) {
   const [picture, words] = [frameAt(seconds), clock(seconds)];
   if (screen.style.backgroundPosition !== picture) screen.style.backgroundPosition = picture;
   if (now.textContent !== words) now.textContent = words;
-  needle.style.transform = `translateX(${seconds / FILM.length * 100}%)`;
+  needle.style.transform = `translateX(${seconds / FILM.length * reelWide}px)`;
 }
 
 const pieces = Array.from({ length: 14 }, (_, number) => `<i style="background-position:${frameAt((number + 0.5) / 14 * FILM.length)}"></i>`).join("");
@@ -426,6 +427,10 @@ chosen.addEventListener("lostpointercapture", () => {
 let introDone = calm;
 drawPart();
 showMoment(part.from);
+new ResizeObserver(() => {
+  reelWide = reel.clientWidth;
+  showMoment(held ? part.from : playing);
+}).observe(reel);
 // All frames of the film are one picture of 800 KB, so it waits until it is nearly in view.
 new IntersectionObserver((entries, watcher) => {
   if (!entries.some((entry) => entry.isIntersecting)) return;

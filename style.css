@@ -201,9 +201,7 @@ main > section:not(.stage) { margin-top: clamp(76px, 7.4vw, 136px); }
 .end::before { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 20px; translate: -50% -50%; border-radius: 3px; background: #12142f; }
 .end[data-end="from"] { translate: -11px 0; border-radius: 12px 0 0 12px; }
 .end[data-end="to"] { translate: 11px 0; border-radius: 0 12px 12px 0; }
-/* As wide as the reel, so that its place can be given in percent and the graphics card can move it. */
-.needle { position: absolute; inset: -6px 0; pointer-events: none; transition: transform .22s linear; }
-.needle::before { content: ""; position: absolute; inset-block: 0; left: -1.5px; width: 3px; border-radius: 3px; background: #fff; box-shadow: 0 0 16px rgba(255, 255, 255, .8); }
+.needle { position: absolute; left: -1.5px; top: -6px; bottom: -6px; width: 3px; border-radius: 3px; background: #fff; box-shadow: 0 0 16px rgba(255, 255, 255, .8); pointer-events: none; transition: transform .22s linear; }
 .held .needle { transition: none; }
 .half .sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin-top: 16px; max-width: none; color: #d3daee; font-variant-numeric: tabular-nums; }
 .sum b { color: var(--ink); font-size: 1.3rem; font-stretch: 114%; letter-spacing: -.012em; }

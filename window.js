@@ -58,7 +58,7 @@ looks.innerHTML = "<output></output>" + Object.entries(LOOKS).map(([id, [name, f
 looks.addEventListener("click", ({ target }) => {
   if (!target.dataset.id) return;
   byHand = true;
-  wear(target.dataset.id);
+  dissolve(() => wear(target.dataset.id));
 });
 atNight.addEventListener("change", () => worn === "system" && wear("system"));
 
@@ -188,16 +188,18 @@ function addJob({ title, picture, time, about: line, size }) {
   const words = $("small", row);
   const bar = $(".track i", row);
   const hold = $("[data-hold-row]", row);
-  const seconds = between(3.5, size / 42, 9);
+  // The time runs faster here than in real life, so the speed that is shown stays a believable one.
+  const seconds = between(2.3, size / 95, 3.3);
+  const usual = Math.min(size / seconds, 47);
   const TICK = 0.125;
   let done = 0;
   let running = true;
 
-  const draw = (speed) => {
+  const draw = (speed, left) => {
     const percent = `${Math.floor(done / size * 100)}%`;
     const part = `${percent} · ${megabytes(done)} of ${megabytes(size)}`;
     if (narrow.matches) words.textContent = running ? `${percent} · ${megabytes(done)}` : `Paused · ${percent}`;
-    else words.textContent = running ? `${line} · ${part} · ${speed.toFixed(1)} MB/s · ${Math.max(1, Math.ceil((size - done) / speed))} s left` : `${line} · Paused · ${part}`;
+    else words.textContent = running ? `${line} · ${part} · ${speed.toFixed(1)} MB/s · ${left} s left` : `${line} · Paused · ${part}`;
   };
   const advance = () => {
     if (!row.isConnected) {
@@ -205,10 +207,10 @@ function addJob({ title, picture, time, about: line, size }) {
       return;
     }
     const now = performance.now();
-    const speed = size / seconds * (1 + 0.16 * Math.sin(now / 420) + 0.07 * Math.sin(now / 97));
-    if (running && !document.hidden) done = Math.min(size, done + speed * TICK);
+    const mood = 1 + 0.16 * Math.sin(now / 420) + 0.07 * Math.sin(now / 97);
+    if (running && !document.hidden) done = Math.min(size, done + size / seconds * mood * TICK);
     bar.style.transform = `scaleX(${done / size})`;
-    draw(speed);
+    draw(usual * mood, Math.max(1, Math.ceil((size - done) / size * seconds)));
     if (done < size) return;
     clearInterval(timer);
     row.classList.remove("busy");
@@ -235,28 +237,54 @@ function addJob({ title, picture, time, about: line, size }) {
 
 /* --------------------------------------------------------------- from link to card */
 
+const words = new Map([[word.textContent.trim(), $("span", word)]]);
+for (const { says } of Object.values(PLAYS)) {
+  if (words.has(says)) continue;
+  const one = Object.assign(document.createElement("span"), { textContent: says });
+  word.append(one);
+  words.set(says, one);
+}
+let said = $("span", word);
+said.className = "here";
+
 function say(text) {
-  const old = $("span:last-child", word);
-  if (old.textContent === text) return;
-  const fresh = Object.assign(document.createElement("span"), { textContent: text });
-  if (calm) {
-    old.replaceWith(fresh);
+  const next = words.get(text);
+  if (next === said) return;
+  for (const one of words.values()) if (one !== said) one.className = "";
+  // Start below without being seen, so that every change goes the same way.
+  void next.offsetWidth;
+  said.className = "gone";
+  next.className = "here";
+  said = next;
+}
+
+/* The old window fades away over the new one.  Only one picture is drawn, and the graphics card does the rest. */
+function dissolve(change) {
+  if (calm || !seen) {
+    change();
     return;
   }
-  for (const gone of $$(".out", word)) gone.remove();
-  old.className = "out";
-  fresh.className = "in";
-  word.append(fresh);
-  old.addEventListener("animationend", () => old.remove(), { once: true });
+  for (const old of $$(".ghost", app.parentElement)) old.remove();
+  const ghost = app.cloneNode(true);
+  ghost.removeAttribute("id");
+  ghost.classList.add("ghost");
+  ghost.inert = true;
+  ghost.setAttribute("aria-hidden", "true");
+  const picks = $$("select", app);
+  $$("select", ghost).forEach((one, number) => { one.selectedIndex = picks[number].selectedIndex; });
+  app.after(ghost);
+  $(".modes", ghost).scrollLeft = $(".modes", app).scrollLeft;
+  change();
+  ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: "cubic-bezier(.4, 0, .5, 1)", fill: "forwards" }).finished.then(() => ghost.remove(), () => ghost.remove());
 }
 
 function setMode(play) {
-  for (const mode of $$("[data-mode]")) {
+  for (const mode of $$("[data-mode]", app)) {
     mode.classList.toggle("on", mode.dataset.mode === play.mode);
     mode.classList.toggle("off", play.off.includes(mode.dataset.mode));
   }
   // On a phone the row is wider than the window, so bring the chosen one into view.
-  const bar = $(".modes");
+  const bar = $(".modes", app);
   const on = $(".on", bar);
   const left = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
   bar.scrollTo({ left, behavior: calm ? "auto" : "smooth" });
@@ -265,38 +293,31 @@ function setMode(play) {
 
 let turn = 0;
 
-async function start(name, byItself = false) {
+async function start(name, { byItself = false, look = "" } = {}) {
   const mine = ++turn;
   const play = PLAYS[name];
   for (const button of $$("[data-play]")) button.setAttribute("aria-pressed", String(button.dataset.play === name));
-  card.hidden = false;
   say(play.says);
-  if (!calm) {
-    card.innerHTML = '<div class="reading"><i></i><span><i></i><i></i></span></div>';
-    field.classList.add("typing");
-    // Pasted text comes at once, but seeing it arrive is what makes it clear.
-    for (let letters = 0; letters <= play.link.length; letters += 2) {
-      field.textContent = play.link.slice(0, letters + 1);
-      await wait(14);
-      if (mine !== turn) return;
-    }
+  dissolve(() => {
+    if (look) wear(look);
+    card.hidden = false;
+    field.textContent = play.link;
     setMode(play);
-    await wait(650);
-    if (mine !== turn) return;
-    field.classList.remove("typing");
-  }
-  field.textContent = play.link;
-  setMode(play);
+    card.classList.remove("fresh");
+    if (calm) play.show();
+    else card.innerHTML = '<div class="reading"><i></i><span><i></i><i></i></span></div>';
+  });
+  if (calm) return;
+  await wait(520);
+  if (mine !== turn) return;
   play.show();
-  card.classList.remove("fresh");
-  void card.offsetWidth;
   card.classList.add("fresh");
   if (!byItself) return;
-  await wait(1500);
+  await wait(950);
   if (mine !== turn || !guided) return;
   const button = $(".go", card);
   button.classList.add("pressed");
-  await wait(170);
+  await wait(150);
   button.classList.remove("pressed");
   button.click();
 }
@@ -304,7 +325,7 @@ async function start(name, byItself = false) {
 /* -------------------------------------------------------------------- the tour */
 
 const TOUR = [["video", "dark"], ["song", "dusk"], ["photos", "aurora"], ["playlist", "glass"], ["part", "midnight"]];
-const STAY = 9.2;
+const STAY = 5.4;
 let guided = !calm;
 
 function stay(button) {
@@ -325,8 +346,7 @@ function stay(button) {
 async function giveTour() {
   for (let stop = 0; guided; stop += 1) {
     const [name, look] = TOUR[stop % TOUR.length];
-    if (!byHand) wear(look);
-    start(name, true);
+    start(name, { byItself: true, look: byHand ? "" : look });
     await stay($(`[data-play=${name}]`));
   }
 }
@@ -338,7 +358,6 @@ stage.addEventListener("keydown", () => { guided = false; });
 for (const button of $$("[data-play]")) button.addEventListener("click", () => start(button.dataset.play));
 $("[data-clear]").addEventListener("click", () => {
   turn += 1;
-  field.classList.remove("typing");
   field.textContent = "";
   card.hidden = true;
   for (const button of $$("[data-play]")) button.setAttribute("aria-pressed", "false");
@@ -351,4 +370,4 @@ whileSeen(stage, (visible) => {
 wear("dark");
 setMode(PLAYS.video);
 showFilm(false);
-if (!calm) wait(1700).then(giveTour);
+if (!calm) wait(1200).then(giveTour);

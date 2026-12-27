@@ -12,7 +12,10 @@
 @property --mark { syntax: "<color>"; inherits: true; initial-value: #7c93f0; }
 @property --on-accent { syntax: "<color>"; inherits: true; initial-value: #ffffff; }
 
-.win { container-type: inline-size; perspective: 1900px; perspective-origin: 50% 30%; }
+/* The window as it was a moment ago, on its way out. */
+.win .ghost { position: absolute; inset: 0; pointer-events: none; box-shadow: none; }
+.ghost * { animation: none !important; transition: none !important; }
+.win { position: relative; container-type: inline-size; perspective: 1900px; perspective-origin: 50% 30%; }
 .win .app { transform-origin: 50% 0; transform: translateY(calc(var(--lean, 0) * 10px)) rotateX(calc(var(--lean, 0) * 20deg)) scale(calc(1 - var(--lean, 0) * .035)); }
 .win.flat .app { transform: none; }
 .app {
@@ -24,8 +27,6 @@
   color: var(--text);
   font: 400 calc(13 * var(--u)) / 1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent), 0 60px 130px -30px rgba(0, 0, 14, .8), 0 20px 50px -20px rgba(0, 0, 14, .6);
-  /* In a few steps, because every step repaints the whole window. */
-  transition: --base .8s steps(14), --panel .8s steps(14), --card .8s steps(14), --field .8s steps(14), --line .8s steps(14), --text .8s steps(14), --muted .8s steps(14), --selected .8s steps(14), --bar .8s steps(14), --mark .8s steps(14), --on-accent .8s steps(14);
 }
 .app .i { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
 .app b { font-weight: 650; }
@@ -47,7 +48,6 @@
 .link { display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(46 * var(--u)); padding: 0 calc(12 * var(--u)) 0 calc(17 * var(--u)); border: var(--line-width) solid color-mix(in srgb, var(--muted) 62%, transparent); border-radius: calc(var(--card-round) * var(--u)); background: var(--field); font-size: calc(15 * var(--u)); }
 .link .i { color: var(--muted); }
 .link span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
-.link span.typing::after { content: ""; display: inline-block; width: 1.5px; height: 1.15em; margin-left: 1px; vertical-align: -.2em; background: var(--text); animation: blink 1s steps(1) infinite; }
 .link span:empty::before { content: "Paste a link, or drop one here"; color: var(--muted); }
 .link button { display: grid; padding: calc(5 * var(--u)); border-radius: calc(7 * var(--u)); }
 .link button:hover, .do button:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
@@ -110,10 +110,10 @@
 @keyframes arrive { from { opacity: 0; margin-top: calc(-80 * var(--u)); transform: scale(.97); } }
 .row.saved { animation: saved .9s ease-out; }
 @keyframes saved { from { box-shadow: 0 0 0 1px var(--mark), 0 0 calc(34 * var(--u)) color-mix(in srgb, var(--mark) 45%, transparent); } }
-.card.fresh > * { animation: settle .5s cubic-bezier(.2, .8, .2, 1) both; }
-.card.fresh > :nth-child(2) { animation-delay: .06s; }
-.card.fresh > :nth-child(3) { animation-delay: .12s; }
-.card.fresh > :nth-child(4) { animation-delay: .18s; }
+.card.fresh > * { animation: settle .34s cubic-bezier(.2, .8, .2, 1) both; }
+.card.fresh > :nth-child(2) { animation-delay: .03s; }
+.card.fresh > :nth-child(3) { animation-delay: .06s; }
+.card.fresh > :nth-child(4) { animation-delay: .09s; }
 @keyframes settle { from { opacity: 0; transform: translateY(8px); } }
 .row .pic { width: calc(91 * var(--u)); height: calc(51 * var(--u)); }
 .what { flex: 1; min-width: 0; display: grid; gap: calc(2 * var(--u)); font-variant-numeric: tabular-nums; }

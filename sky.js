@@ -150,7 +150,7 @@ export const sky = (() => {
     // The same easing on a slow and on a fast screen.
     const pace = (seconds) => (atOnce ? 1 : 1 - Math.exp(-passed / seconds));
     for (const name in wanted) now[name] += (wanted[name] - now[name]) * pace(name === "drift" ? .16 : name === "x" || name === "y" ? .5 : .7);
-    colours.forEach((colour, number) => colour.forEach((value, part) => { colour[part] += (palette[number][part] - value) * pace(1.1); }));
+    colours.forEach((colour, number) => colour.forEach((value, part) => { colour[part] += (palette[number][part] - value) * pace(.55); }));
     // A little slower where people read.
     clock += passed * (1 - .28 * now.calm);
     gl.uniform2f(place.size, canvas.width, canvas.height);
